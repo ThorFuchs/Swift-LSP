@@ -1,1 +1,48 @@
 # Swift-LSP
+
+A Language Server Protocol client for Swift apps on macOS, iOS and Linux.
+
+Swift-LSP connects editors to language servers such as `sourcekit-lsp`,
+`clangd`, `rust-analyzer`, `typescript-language-server` or `pyright`. It's the
+IDE layer on top of [Swift-Highlight](https://github.com/ThorFuchs/Swift-Highlight):
+
+- **Swift-Highlight** colors code instantly and everywhere, without a server.
+  That's all a non-IDE app needs.
+- **Swift-LSP** refines it with semantic tokens and diagnostics, then hover,
+  completion, navigation and refactoring, once a server answers.
+
+> **Status:** groundwork. The JSON layer is in place and tested against the
+> official LSP model types. The connection, transports and editor
+> integration follow the [plan](https://github.com/ThorFuchs/Swift-LSP/issues/1).
+
+## Building blocks
+
+| Part | Source |
+| --- | --- |
+| LSP model types (requests, notifications, capabilities, semantic tokens) | `LanguageServerProtocol` from [swiftlang/swift-tools-protocols](https://github.com/swiftlang/swift-tools-protocols), maintained by Swift.org alongside SourceKit-LSP |
+| JSON for every message | [Swift-JSON](https://github.com/ThorFuchs/Swift-JSON), through `LSPCodec` |
+| JSON-RPC, transports, document sync, editor overlay | This package |
+
+```swift
+import LanguageServerProtocol
+import SwiftLSP
+
+let codec = LSPCodec()
+let data = try codec.encode(Position(line: 3, utf16index: 7))
+// {"character":7,"line":3}
+```
+
+## Requirements
+
+Swift tools 6.4 and Swift 6 language mode; macOS 15, iOS 18 and Linux, like
+the other packages of this ecosystem.
+
+`swift-tools-protocols` publishes development snapshots only, so Swift-LSP pins
+it to the commit of `swift-DEVELOPMENT-SNAPSHOT-2026-12-10-a`. Until it has a
+versioned release, Swift-LSP can be used as a branch or revision dependency
+but can't be tagged with a version; see issue #1 for the plan.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE) and
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
