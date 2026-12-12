@@ -35,6 +35,7 @@ let package = Package(
             name: "SwiftLSPTests",
             dependencies: [
                 "SwiftLSP",
+                .product(name: "JSON", package: "Swift-JSON"),
                 .product(name: "LanguageServerProtocol", package: "swift-tools-protocols"),
             ]
         ),

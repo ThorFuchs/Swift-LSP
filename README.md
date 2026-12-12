@@ -11,9 +11,9 @@ IDE layer on top of [Swift-Highlight](https://github.com/ThorFuchs/Swift-Highlig
 - **Swift-LSP** refines it with semantic tokens and diagnostics, then hover,
   completion, navigation and refactoring, once a server answers.
 
-> **Status:** groundwork. The JSON layer is in place and tested against the
-> official LSP model types. The connection, transports and editor
-> integration follow the [plan](https://github.com/ThorFuchs/Swift-LSP/issues/1).
+> **Status:** early. The connection, a process transport and the lifecycle
+> work against `sourcekit-lsp`. Document sync, the editor overlay and remote
+> transports follow the [plan](https://github.com/ThorFuchs/Swift-LSP/issues/1).
 
 ## Building blocks
 
@@ -24,13 +24,25 @@ IDE layer on top of [Swift-Highlight](https://github.com/ThorFuchs/Swift-Highlig
 | JSON-RPC, transports, document sync, editor overlay | This package |
 
 ```swift
+import Foundation
 import LanguageServerProtocol
 import SwiftLSP
 
-let codec = LSPCodec()
-let data = try codec.encode(Position(line: 3, utf16index: 7))
-// {"character":7,"line":3}
+let transport = ProcessTransport(executable: URL(fileURLWithPath: "/usr/bin/sourcekit-lsp"))
+let connection = LanguageServerConnection(transport: transport)
+try await connection.start()
+let result = try await connection.initialize(InitializeRequest(
+    rootURI: nil,
+    capabilities: ClientCapabilities(general: GeneralClientCapabilities(positionEncodings: [.utf16])),
+    workspaceFolders: nil
+))
+// … requests, notifications …
+try await connection.shutdown()
 ```
+
+`ProcessTransport` runs on macOS and Linux. Inside the macOS App Sandbox it
+can only launch executables in the app's bundle, and iOS apps can't launch
+processes; a remote transport is planned for both.
 
 ## Requirements
 
