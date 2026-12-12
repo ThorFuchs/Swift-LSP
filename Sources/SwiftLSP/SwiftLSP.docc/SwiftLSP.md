@@ -16,11 +16,64 @@ The protocol types come from the `LanguageServerProtocol` module of
 SwiftLSP adds its own transports and reads and writes every message with
 Swift-JSON through ``LSPCodec``.
 
-> Important: SwiftLSP is in its groundwork phase. The codec is in place; the
-> connection, transports and editor integration follow the plan in the
-> repository's first issue.
+## Connecting to a server
+
+``LanguageServerConnection`` frames messages over a transport, matches
+responses to requests and delivers notifications. ``ProcessTransport`` runs a
+server as a child process on macOS and Linux:
+
+```swift
+import Foundation
+import LanguageServerProtocol
+import SwiftLSP
+
+let transport = ProcessTransport(executable: URL(fileURLWithPath: "/usr/bin/sourcekit-lsp"))
+let connection = LanguageServerConnection(transport: transport)
+try await connection.start()
+
+let result = try await connection.initialize(InitializeRequest(
+    rootURI: nil,
+    capabilities: ClientCapabilities(general: GeneralClientCapabilities(positionEncodings: [.utf16])),
+    workspaceFolders: nil
+))
+print(result.capabilities.semanticTokensProvider != nil)
+
+Task {
+    for await notification in connection.notifications {
+        if case .known(let diagnostics as PublishDiagnosticsNotification) = notification {
+            print(diagnostics.diagnostics.count)
+        }
+    }
+}
+
+try await connection.shutdown()
+```
+
+Requests are `async`: cancelling the awaiting task sends `$/cancelRequest`,
+an error response throws `ResponseError`, and a closed connection fails
+every pending request. Requests from the server go to a handler; the default
+accepts progress and capability registration.
+
+Keep a reference to the connection while you use it.
+
+> Important: SwiftLSP is early. Document sync, the editor overlay and remote
+> transports follow the plan in the repository's first issue.
 
 ## Topics
+
+### Connecting
+
+- ``LanguageServerConnection``
+- ``ServerNotification``
+- ``ServerRequestHandler``
+
+### Transports
+
+- ``LSPTransport``
+- ``ProcessTransport``
+- ``InMemoryTransport``
+- ``MessageFramer``
+- ``LSPTransportError``
 
 ### Encoding
 
