@@ -46,7 +46,19 @@ jobs:
       - run: swift build
       - run: swift test
       - run: swift build -c release
-      - run: xcodebuild -scheme SwiftLSP -destination 'generic/platform=iOS Simulator' build
+      - name: Build for the iOS Simulator
+        run: |
+          xcodebuild -list
+          # Xcode names the scheme after the package when there is one product.
+          SCHEME=$(xcodebuild -list -json | python3 -c '
+          import json, sys
+          schemes = json.load(sys.stdin)["workspace"]["schemes"]
+          for name in ("SwiftLSP", "Swift-LSP", "Swift-LSP-Package"):
+              if name in schemes:
+                  print(name); sys.exit(0)
+          sys.exit("No package scheme in " + ", ".join(schemes))
+          ')
+          xcodebuild -scheme "$SCHEME" -destination 'generic/platform=iOS Simulator' build
   thread-sanitizer:
     name: Thread Sanitizer (Swift 6.4)
     runs-on: ubuntu-24.04
