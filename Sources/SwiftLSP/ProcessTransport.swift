@@ -1,6 +1,11 @@
 #if os(macOS) || os(Linux)
 public import Foundation
 import Synchronization
+#if canImport(Glibc)
+import Glibc
+#elseif canImport(Darwin)
+import Darwin
+#endif
 
 /// Runs a language server as a child process and talks to it over standard
 /// input and output.
@@ -78,26 +83,14 @@ public final class ProcessTransport: LSPTransport {
         process.standardError = errors
 
         let (stream, continuation) = AsyncThrowingStream<Data, any Error>.makeStream()
-        output.fileHandleForReading.readabilityHandler = { handle in
-            let data = handle.availableData
-            if data.isEmpty {
-                handle.readabilityHandler = nil
-                continuation.finish()
-            } else {
-                continuation.yield(data)
-            }
-        }
-        let standardError = standardError
-        errors.fileHandleForReading.readabilityHandler = { handle in
-            let data = handle.availableData
-            if data.isEmpty {
-                handle.readabilityHandler = nil
-            } else if let standardError {
-                standardError(String(decoding: data, as: UTF8.self))
-            }
-        }
+        // The stream ends at end of file on standard output, after the last
+        // bytes have been delivered. The exit only ends it as a fallback, for
+        // a child process that inherited the pipe and keeps it open.
         process.terminationHandler = { _ in
-            continuation.finish()
+            Task {
+                try? await Task.sleep(for: .seconds(1))
+                continuation.finish()
+            }
         }
 
         try state.withLock { state in
@@ -110,11 +103,57 @@ public final class ProcessTransport: LSPTransport {
             state.process = process
             state.input = input.fileHandleForWriting
         }
-        let reader = output.fileHandleForReading
-        continuation.onTermination = { _ in
-            reader.readabilityHandler = nil
+        // Blocking reads on dedicated threads instead of `readabilityHandler`:
+        // the dispatch sources behind it can race with closing the pipe on
+        // Linux. Each thread owns its handle, so the descriptor stays open
+        // until the thread has seen end of file.
+        Self.read(output.fileHandleForReading, name: "SwiftLSP stdout") { data in
+            if let data {
+                continuation.yield(data)
+            } else {
+                continuation.finish()
+            }
+        }
+        let standardError = standardError
+        Self.read(errors.fileHandleForReading, name: "SwiftLSP stderr") { data in
+            if let data, let standardError {
+                standardError(String(decoding: data, as: UTF8.self))
+            }
         }
         return stream
+    }
+
+    /// Reads a pipe until end of file on a thread of its own, passing each
+    /// chunk and finally `nil` to `deliver`.
+    private static func read(
+        _ handle: FileHandle,
+        name: String,
+        deliver: @escaping @Sendable (Data?) -> Void
+    ) {
+        let thread = Thread {
+            let descriptor = handle.fileDescriptor
+            var buffer = [UInt8](repeating: 0, count: 65_536)
+            while true {
+                let count = buffer.withUnsafeMutableBytes { bytes in
+                    #if canImport(Glibc)
+                    Glibc.read(descriptor, bytes.baseAddress, bytes.count)
+                    #else
+                    Darwin.read(descriptor, bytes.baseAddress, bytes.count)
+                    #endif
+                }
+                if count > 0 {
+                    deliver(Data(buffer[0..<count]))
+                } else if count < 0, errno == EINTR {
+                    continue
+                } else {
+                    break
+                }
+            }
+            deliver(nil)
+            try? handle.close()
+        }
+        thread.name = name
+        thread.start()
     }
 
     /// Writes bytes to the server's standard input.

@@ -20,6 +20,10 @@
 - **Source change:** `LanguageServerConnection.notifications` is now the
   method `notifications()`, which returns a new stream per call so several
   observers can follow one connection.
+- `ProcessTransport` reads the server's output on dedicated threads instead of
+  `readabilityHandler`, whose dispatch sources crashed under Thread Sanitizer
+  on Linux with several servers running. The output stream now ends at end of
+  file, so the last bytes before the server exits are no longer lost.
 - Integration tests check semantic tokens and diagnostics against
   `sourcekit-lsp` after an incremental edit.
 
