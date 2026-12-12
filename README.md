@@ -11,9 +11,10 @@ IDE layer on top of [Swift-Highlight](https://github.com/ThorFuchs/Swift-Highlig
 - **Swift-LSP** refines it with semantic tokens and diagnostics, then hover,
   completion, navigation and refactoring, once a server answers.
 
-> **Status:** early. The connection, a process transport and the lifecycle
-> work against `sourcekit-lsp`. Document sync, the editor overlay and remote
-> transports follow the [plan](https://github.com/ThorFuchs/Swift-LSP/issues/1).
+> **Status:** early. The connection, a process transport, the lifecycle,
+> document sync, semantic tokens and diagnostics work against `sourcekit-lsp`.
+> The editor overlay and remote transports follow the
+> [plan](https://github.com/ThorFuchs/Swift-LSP/issues/1).
 
 ## Building blocks
 
@@ -39,6 +40,12 @@ let result = try await connection.initialize(InitializeRequest(
 // … requests, notifications …
 try await connection.shutdown()
 ```
+
+For editors, `DocumentSynchronizer` sends a text view's edits as coalesced
+incremental changes, `SemanticTokensClient` returns semantic tokens as UTF-16
+ranges together with the text they describe, and `DiagnosticsStore` collects
+published diagnostics. Initialize with `ClientCapabilities.swiftLSP` to
+advertise all of it.
 
 `ProcessTransport` runs on macOS and Linux. Inside the macOS App Sandbox it
 can only launch executables in the app's bundle, and iOS apps can't launch

@@ -39,7 +39,7 @@ let result = try await connection.initialize(InitializeRequest(
 print(result.capabilities.semanticTokensProvider != nil)
 
 Task {
-    for await notification in connection.notifications {
+    for await notification in await connection.notifications() {
         if case .known(let diagnostics as PublishDiagnosticsNotification) = notification {
             print(diagnostics.diagnostics.count)
         }
@@ -56,8 +56,71 @@ accepts progress and capability registration.
 
 Keep a reference to the connection while you use it.
 
-> Important: SwiftLSP is early. Document sync, the editor overlay and remote
-> transports follow the plan in the repository's first issue.
+`notifications()` returns a new stream on each call, so several observers
+can follow the same connection.
+
+## Documents, semantic tokens and diagnostics
+
+Initialize with ``LanguageServerProtocol/ClientCapabilities/swiftLSP`` to
+advertise UTF-16 positions, document sync, diagnostics and semantic tokens.
+``DocumentSynchronizer`` keeps the server's copy of each document current:
+pass it the edits your text view reports, and it coalesces them into
+incremental changes, or whole texts for servers that ask for full sync.
+``SemanticTokensClient`` flushes pending edits, requests tokens (as deltas
+when the server supports them) and returns them as UTF-16 ranges together
+with the text they describe. ``DiagnosticsStore`` collects published
+diagnostics.
+
+```swift
+import Foundation
+import LanguageServerProtocol
+import SwiftLSP
+
+func highlight(_ connection: LanguageServerConnection, file: URL, text: String) async throws {
+    let diagnostics = DiagnosticsStore()
+    await diagnostics.observe(connection)
+    let result = try await connection.initialize(InitializeRequest(
+        rootURI: nil,
+        capabilities: .swiftLSP,
+        workspaceFolders: nil
+    ))
+    let documents = DocumentSynchronizer(
+        connection: connection,
+        syncKind: DocumentSynchronizer.syncKind(for: result.capabilities)
+    )
+    let uri = DocumentURI(file)
+    try await documents.open(uri, language: .swift, text: text)
+
+    // From the text view's edit callback:
+    let edited = text + "\nlet answer = 42\n"
+    await documents.edit(
+        uri,
+        editedRange: NSRange(location: (text as NSString).length, length: 17),
+        changeInLength: 17,
+        newText: edited
+    )
+
+    if let options = result.capabilities.semanticTokensProvider {
+        let tokens = SemanticTokensClient(connection: connection, synchronizer: documents, options: options)
+        if let current = try await tokens.tokens(for: uri) {
+            for token in current.tokens {
+                print(token.range, token.type, token.modifiers)
+            }
+        }
+    }
+    for diagnostic in await diagnostics.diagnostics(for: uri) {
+        print(diagnostic.range(in: TextLineIndex(edited)), diagnostic.message)
+    }
+}
+```
+
+Tokens always come with the snapshot they refer to; when the text has
+changed since, request them again. `sourcekit-lsp` reports tokens for
+references, not for declarations and keywords, so keep Swift-Highlight's
+syntactic colors underneath.
+
+> Important: SwiftLSP is early. The editor overlay and remote transports
+> follow the plan in the repository's first issue.
 
 ## Topics
 
@@ -74,6 +137,20 @@ Keep a reference to the connection while you use it.
 - ``InMemoryTransport``
 - ``MessageFramer``
 - ``LSPTransportError``
+
+### Documents
+
+- ``DocumentSynchronizer``
+- ``TextLineIndex``
+- ``LanguageServerProtocol/ClientCapabilities/swiftLSP``
+
+### Semantic tokens and diagnostics
+
+- ``SemanticTokensClient``
+- ``SemanticToken``
+- ``SemanticTokenDecoder``
+- ``SemanticTokensError``
+- ``DiagnosticsStore``
 
 ### Encoding
 
