@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+- `DocumentSynchronizer`: an actor that opens, edits and closes documents on
+  the server. It turns UTF-16 edits from a text view into incremental changes,
+  coalesces them for 30 ms by default, falls back to the whole text for
+  servers with full sync, and flushes on demand with the sent version.
+- `SemanticTokensClient`: requests semantic tokens, as deltas when the server
+  supports them, and returns them as UTF-16 ranges with the snapshot they
+  describe. `SemanticTokenDecoder` decodes relative token data and applies
+  deltas, rejecting malformed data.
+- `DiagnosticsStore`: collects `textDocument/publishDiagnostics` per document
+  with its version and reports changes as a stream; `Diagnostic.range(in:)`
+  converts positions to UTF-16 ranges.
+- `TextLineIndex` converts between UTF-16 offsets and LSP positions for
+  `\n`, `\r\n` and `\r` line endings.
+- `ClientCapabilities.swiftLSP` advertises UTF-16 positions, document sync,
+  diagnostics and semantic tokens with every standard type and modifier.
+- **Source change:** `LanguageServerConnection.notifications` is now the
+  method `notifications()`, which returns a new stream per call so several
+  observers can follow one connection.
+- `ProcessTransport` reads the server's output on dedicated threads instead of
+  `readabilityHandler`, whose dispatch sources crashed under Thread Sanitizer
+  on Linux with several servers running. The output stream now ends at end of
+  file, so the last bytes before the server exits are no longer lost.
+- Integration tests check semantic tokens and diagnostics against
+  `sourcekit-lsp` after an incremental edit.
+
 - `LanguageServerConnection`: an actor that frames JSON-RPC messages, matches
   responses to `async` requests, sends `$/cancelRequest` when a request's task
   is cancelled, delivers notifications as an `AsyncStream` and answers server

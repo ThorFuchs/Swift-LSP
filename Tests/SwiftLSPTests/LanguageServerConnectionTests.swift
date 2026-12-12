@@ -115,9 +115,15 @@ struct LanguageServerConnectionTests {
 
     @Test func deliversNotifications() async throws {
         let (connection, server) = try await connect()
+        // Two independent subscribers see the same notifications.
+        var iterator = await connection.notifications().makeAsyncIterator()
+        var second = await connection.notifications().makeAsyncIterator()
         try await server.send(#"{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file:///tmp/a.swift","diagnostics":[]}}"#)
         try await server.send(#"{"jsonrpc":"2.0","method":"custom/thing","params":{"n":1}}"#)
-        var iterator = connection.notifications.makeAsyncIterator()
+        guard case .known? = await second.next() else {
+            Issue.record("the second subscriber missed the notification")
+            return
+        }
         guard case .known(let first)? = await iterator.next() else {
             Issue.record("expected a known notification")
             return
@@ -184,8 +190,8 @@ struct LanguageServerConnectionTests {
         await #expect(throws: LSPTransportError.closed) { _ = try await result.value }
         #expect(await connection.isClosed)
         await #expect(throws: LSPTransportError.closed) { _ = try await connection.send(ShutdownRequest()) }
-        // The notification stream finishes.
-        var iterator = connection.notifications.makeAsyncIterator()
+        // Streams finish, and new subscriptions end at once.
+        var iterator = await connection.notifications().makeAsyncIterator()
         #expect(await iterator.next() == nil)
     }
 

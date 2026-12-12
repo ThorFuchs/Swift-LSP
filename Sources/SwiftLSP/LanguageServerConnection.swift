@@ -18,7 +18,7 @@ public typealias ServerRequestHandler = @Sendable (any _RequestType) async -> LS
 ///
 /// The connection frames messages over an ``LSPTransport``, encodes and
 /// decodes them with Swift-JSON, matches responses to requests, delivers
-/// notifications as an `AsyncStream`, and answers requests from the server.
+/// notifications to every subscriber, and answers requests from the server.
 /// Cancelling the task that awaits a request sends `$/cancelRequest`.
 ///
 /// Keep a reference to the connection while you use it: its receive loop
@@ -46,11 +46,7 @@ public actor LanguageServerConnection {
     private var receiveTask: Task<Void, Never>?
     private var started = false
     private var closedError: (any Error)?
-    private let notificationContinuation: AsyncStream<ServerNotification>.Continuation
-
-    /// Notifications from the server, in the order they arrive. The stream
-    /// finishes when the connection closes.
-    public nonisolated let notifications: AsyncStream<ServerNotification>
+    private var subscribers: [UUID: AsyncStream<ServerNotification>.Continuation] = [:]
 
     /// Creates a connection.
     ///
@@ -69,7 +65,37 @@ public actor LanguageServerConnection {
         self.transport = transport
         self.registry = registry
         self.serverRequestHandler = serverRequestHandler
-        (notifications, notificationContinuation) = AsyncStream<ServerNotification>.makeStream()
+    }
+
+    /// Subscribes to notifications from the server.
+    ///
+    /// Each call returns a new stream that receives every notification from
+    /// then on, in the order they arrive, so several components (diagnostics,
+    /// progress, the app) can listen independently. Streams finish when the
+    /// connection closes; a stream ends its subscription when its consumer
+    /// stops iterating.
+    public func notifications() -> AsyncStream<ServerNotification> {
+        let (stream, continuation) = AsyncStream<ServerNotification>.makeStream()
+        guard closedError == nil else {
+            continuation.finish()
+            return stream
+        }
+        let id = UUID()
+        subscribers[id] = continuation
+        continuation.onTermination = { [weak self] _ in
+            Task { await self?.unsubscribe(id) }
+        }
+        return stream
+    }
+
+    private func unsubscribe(_ id: UUID) {
+        subscribers.removeValue(forKey: id)
+    }
+
+    private func publish(_ notification: ServerNotification) {
+        for continuation in subscribers.values {
+            continuation.yield(notification)
+        }
     }
 
     /// Accepts `window/workDoneProgress/create`, `client/registerCapability`
@@ -206,10 +232,10 @@ public actor LanguageServerConnection {
     private func handleNotification(method: String, params: JSON?) {
         if let type = registry.notificationType(for: method),
            let notification = try? JSONValueDecoder().decode(type, from: params ?? Self.emptyObject) {
-            notificationContinuation.yield(.known(notification))
+            publish(.known(notification))
         } else {
             let value = params.flatMap { try? JSONValueDecoder().decode(LSPAny.self, from: $0) }
-            notificationContinuation.yield(.unknown(method: method, params: value))
+            publish(.unknown(method: method, params: value))
         }
     }
 
@@ -237,7 +263,8 @@ public actor LanguageServerConnection {
         for entry in entries.values {
             entry.continuation.resume(throwing: error)
         }
-        notificationContinuation.finish()
+        for continuation in subscribers.values { continuation.finish() }
+        subscribers.removeAll()
     }
 
     // MARK: Encoding
