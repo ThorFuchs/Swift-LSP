@@ -7,6 +7,7 @@ let package = Package(
     platforms: [.macOS(.v15), .iOS(.v18)],
     products: [
         .library(name: "SwiftLSP", targets: ["SwiftLSP"]),
+        .library(name: "SwiftLSPEditor", targets: ["SwiftLSPEditor"]),
     ],
     dependencies: [
         .package(url: "https://github.com/ThorFuchs/Swift-JSON.git", from: "1.12.0"),
@@ -18,6 +19,9 @@ let package = Package(
             url: "https://github.com/swiftlang/swift-tools-protocols.git",
             revision: "efc74460b73040add9091b043708fd5cacc86e1b"
         ),
+        // The editor and its overlays. Until 1.5.0 is released, the branch
+        // that adds them.
+        .package(url: "https://github.com/ThorFuchs/Swift-Highlight.git", branch: "claude/1.5.0"),
     ],
     targets: [
         .target(
@@ -29,6 +33,29 @@ let package = Package(
             swiftSettings: [
                 .enableUpcomingFeature("ExistentialAny"),
                 .enableUpcomingFeature("InternalImportsByDefault"),
+            ]
+        ),
+        .target(
+            name: "SwiftLSPEditor",
+            dependencies: [
+                "SwiftLSP",
+                .product(name: "LanguageServerProtocol", package: "swift-tools-protocols"),
+                .product(name: "SwiftHighlight", package: "Swift-Highlight"),
+                .product(name: "SwiftHighlightEditor", package: "Swift-Highlight"),
+            ],
+            swiftSettings: [
+                .enableUpcomingFeature("ExistentialAny"),
+                .enableUpcomingFeature("InternalImportsByDefault"),
+            ]
+        ),
+        .testTarget(
+            name: "SwiftLSPEditorTests",
+            dependencies: [
+                "SwiftLSP",
+                "SwiftLSPEditor",
+                .product(name: "LanguageServerProtocol", package: "swift-tools-protocols"),
+                .product(name: "SwiftHighlight", package: "Swift-Highlight"),
+                .product(name: "SwiftHighlightEditor", package: "Swift-Highlight"),
             ]
         ),
         .testTarget(
