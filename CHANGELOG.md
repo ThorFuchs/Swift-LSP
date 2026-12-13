@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- **New `SwiftLSPEditor` module** (macOS 27, iOS 27). `EditorLanguageSession`
+  connects a document in Swift-Highlight's `CodeTextView` to a language
+  server:
+  - it opens the document and sends each edit, in order, as an incremental
+    change through `DocumentSynchronizer`;
+  - semantic tokens appear over the syntax colors as `SemanticHighlight`s,
+    requested once edits pause (`tokenDelay`, 250 ms by default);
+  - published diagnostics appear as underlines, gutter marks and inline
+    messages;
+  - results for an older text than the editor shows are dropped, and
+    requests in flight are never cancelled, so no edit is lost.
+- `SwiftLSPEditor` requires Swift-Highlight 1.5.1 or later; the other
+  modules don't depend on it.
+- `EditorDocumentClient` holds the session logic without a text view, for
+  any editor; `EditorLanguageModel` is an `@Observable` wrapper for
+  SwiftUI's `CodeEditor`: pass its `semanticHighlights` and `diagnostics`
+  to `codeSemanticHighlights(_:)` and `codeDiagnostics(_:)`, and report
+  edits from `onCodeEdit`.
+- `EditorTranslation` maps semantic token types and modifiers to theme
+  scopes (`title.function`, `title.class`, `params`, `built_in`, …) and LSP
+  diagnostics to `CodeDiagnostic`s; both are replaceable.
+- Integration test: a `CodeTextView` with `sourcekit-lsp` shows the type
+  scope on a reference and the error on an undefined name typed into it.
+
 - `DocumentSynchronizer`: an actor that opens, edits and closes documents on
   the server. It turns UTF-16 edits from a text view into incremental changes,
   coalesces them for 30 ms by default, falls back to the whole text for
