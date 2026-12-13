@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.1.0
+
+First release.
+
 - **Versioned dependencies.** `swift-tools-protocols` is required as
   0.0.10 up to, but not including, 0.1.0 instead of a pinned commit, so
   Swift-LSP can be tagged and used by version. Its tagged releases were
