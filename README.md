@@ -44,7 +44,9 @@ try await connection.shutdown()
 `SwiftLSPEditor` puts it in Swift-Highlight's editor: an
 `EditorLanguageSession` connects a `CodeTextView` to a server, sends its
 edits incrementally and shows semantic tokens over the syntax colors and
-diagnostics as underlines, gutter marks and inline messages.
+diagnostics as underlines, gutter marks and inline messages. In SwiftUI,
+`EditorLanguageModel` feeds `CodeEditor`'s `codeSemanticHighlights(_:)` and
+`codeDiagnostics(_:)`.
 
 For editors, `DocumentSynchronizer` sends a text view's edits as coalesced
 incremental changes, `SemanticTokensClient` returns semantic tokens as UTF-16

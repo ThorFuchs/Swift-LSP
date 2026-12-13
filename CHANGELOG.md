@@ -13,6 +13,11 @@
     messages;
   - results for an older text than the editor shows are dropped, and
     requests in flight are never cancelled, so no edit is lost.
+- `EditorDocumentClient` holds the session logic without a text view, for
+  any editor; `EditorLanguageModel` is an `@Observable` wrapper for
+  SwiftUI's `CodeEditor`: pass its `semanticHighlights` and `diagnostics`
+  to `codeSemanticHighlights(_:)` and `codeDiagnostics(_:)`, and report
+  edits from `onCodeEdit`.
 - `EditorTranslation` maps semantic token types and modifiers to theme
   scopes (`title.function`, `title.class`, `params`, `built_in`, …) and LSP
   diagnostics to `CodeDiagnostic`s; both are replaceable.
