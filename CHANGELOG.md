@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Versioned dependencies.** `swift-tools-protocols` is required as
+  0.0.10 up to, but not including, 0.1.0 instead of a pinned commit, so
+  Swift-LSP can be tagged and used by version. Its tagged releases were
+  overlooked before; the code builds and passes all tests against 0.0.10.
+  CI fails if a branch or revision dependency comes back
+  (`Tools/check-versioned-dependencies.sh`).
 - **New `SwiftLSPEditor` module** (macOS 27, iOS 27). `EditorLanguageSession`
   connects a document in Swift-Highlight's `CodeTextView` to a language
   server:

@@ -11,13 +11,11 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/ThorFuchs/Swift-JSON.git", from: "1.12.0"),
-        // LSP model types from Swift.org. The package publishes development
-        // snapshots only, so it is pinned to the commit of
-        // swift-DEVELOPMENT-SNAPSHOT-2026-12-10-a until a versioned release
-        // exists; see THIRD_PARTY_NOTICES.md and issue #1.
+        // LSP model types from Swift.org. 0.0.x releases may change API, so
+        // stay below 0.1.0; CI builds against the newest matching release.
         .package(
             url: "https://github.com/swiftlang/swift-tools-protocols.git",
-            revision: "efc74460b73040add9091b043708fd5cacc86e1b"
+            .upToNextMinor(from: "0.0.10")
         ),
         // The editor and its overlays (SemanticHighlight, CodeDiagnostic,
         // edit observation) arrived in 1.5.1.
