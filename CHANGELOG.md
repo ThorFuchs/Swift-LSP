@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- **Language servers.** `LanguageClientConnection` is the server's end of a
+  connection: it passes the client's requests and notifications to a
+  `LanguageServerHandler` one at a time, in order, answers them, and sends
+  notifications and requests to the client, such as
+  `textDocument/publishDiagnostics`. It follows the protocol's lifecycle on
+  its own: requests before `initialize` get `serverNotInitialized`, requests
+  after `shutdown` get `invalidRequest`, and `exit` closes it. `run()`
+  returns when it closes, with whether the client shut it down cleanly.
+  Responses to the server's own requests are read while a handler waits, so
+  a handler can ask the client something.
+- `FileHandleTransport` reads and writes two file handles;
+  `FileHandleTransport.standardIO` is a server's standard input and output.
+  With `InMemoryTransport`, the same server also runs inside an app.
+- `LanguageServerConnection` and `LanguageClientConnection` share one
+  JSON-RPC encoder; the client's behaviour is unchanged.
+
 ## 0.1.0
 
 First release.
