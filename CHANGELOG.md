@@ -13,6 +13,8 @@
     messages;
   - results for an older text than the editor shows are dropped, and
     requests in flight are never cancelled, so no edit is lost.
+- `SwiftLSPEditor` requires Swift-Highlight 1.5.1 or later; the other
+  modules don't depend on it.
 - `EditorDocumentClient` holds the session logic without a text view, for
   any editor; `EditorLanguageModel` is an `@Observable` wrapper for
   SwiftUI's `CodeEditor`: pass its `semanticHighlights` and `diagnostics`

@@ -19,9 +19,9 @@ let package = Package(
             url: "https://github.com/swiftlang/swift-tools-protocols.git",
             revision: "efc74460b73040add9091b043708fd5cacc86e1b"
         ),
-        // The editor and its overlays. Until 1.5.0 is released, the branch
-        // that adds them.
-        .package(url: "https://github.com/ThorFuchs/Swift-Highlight.git", branch: "claude/1.5.0"),
+        // The editor and its overlays (SemanticHighlight, CodeDiagnostic,
+        // edit observation) arrived in 1.5.1.
+        .package(url: "https://github.com/ThorFuchs/Swift-Highlight.git", from: "1.5.1"),
     ],
     targets: [
         .target(
