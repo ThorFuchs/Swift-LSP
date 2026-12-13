@@ -86,15 +86,34 @@ exit(clean ? 0 : 1)
 can only launch executables in the app's bundle, and iOS apps can't launch
 processes; a remote transport is planned for both.
 
+## Installation
+
+```swift
+dependencies: [
+    .package(url: "https://github.com/ThorFuchs/Swift-LSP.git", from: "0.1.0")
+],
+targets: [
+    .target(name: "YourTarget", dependencies: [
+        .product(name: "SwiftLSP", package: "Swift-LSP"),
+        // Add SwiftLSPEditor to connect Swift-Highlight's editor
+        // (macOS 27, iOS 27).
+    ])
+]
+```
+
+Before 1.0.0, a minor version may change API; `from: "0.1.0"` stays below
+0.2.0.
+
 ## Requirements
 
 Swift tools 6.4 and Swift 6 language mode; macOS 15, iOS 18 and Linux, like
 the other packages of this ecosystem.
 
-`swift-tools-protocols` publishes development snapshots only, so Swift-LSP pins
-it to the commit of `swift-DEVELOPMENT-SNAPSHOT-2026-12-10-a`. Until it has a
-versioned release, Swift-LSP can be used as a branch or revision dependency
-but can't be tagged with a version; see issue #1 for the plan.
+All dependencies use version requirements, so Swift-LSP can be used by
+version: Swift-JSON 1.12 or later, Swift-Highlight 1.5.1 or later (only for
+`SwiftLSPEditor`), and `swift-tools-protocols` 0.0.10 up to, but not
+including, 0.1.0. Its 0.0.x releases may change API, so that requirement
+stays below 0.1.0, and CI builds against the newest matching release.
 
 ## License
 

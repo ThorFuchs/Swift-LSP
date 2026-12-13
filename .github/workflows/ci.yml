@@ -29,6 +29,8 @@ jobs:
         with:
           persist-credentials: false
       - run: swift --version
+      - name: Check that all dependencies use version requirements
+        run: sh Tools/check-versioned-dependencies.sh
       - run: swift build
       - run: swift test
       - run: swift build -c release
