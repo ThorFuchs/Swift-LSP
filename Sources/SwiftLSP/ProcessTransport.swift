@@ -107,7 +107,7 @@ public final class ProcessTransport: LSPTransport {
         // the dispatch sources behind it can race with closing the pipe on
         // Linux. Each thread owns its handle, so the descriptor stays open
         // until the thread has seen end of file.
-        Self.read(output.fileHandleForReading, name: "SwiftLSP stdout") { data in
+        readOnThread(output.fileHandleForReading, name: "SwiftLSP stdout") { data in
             if let data {
                 continuation.yield(data)
             } else {
@@ -115,45 +115,12 @@ public final class ProcessTransport: LSPTransport {
             }
         }
         let standardError = standardError
-        Self.read(errors.fileHandleForReading, name: "SwiftLSP stderr") { data in
+        readOnThread(errors.fileHandleForReading, name: "SwiftLSP stderr") { data in
             if let data, let standardError {
                 standardError(String(decoding: data, as: UTF8.self))
             }
         }
         return stream
-    }
-
-    /// Reads a pipe until end of file on a thread of its own, passing each
-    /// chunk and finally `nil` to `deliver`.
-    private static func read(
-        _ handle: FileHandle,
-        name: String,
-        deliver: @escaping @Sendable (Data?) -> Void
-    ) {
-        let thread = Thread {
-            let descriptor = handle.fileDescriptor
-            var buffer = [UInt8](repeating: 0, count: 65_536)
-            while true {
-                let count = buffer.withUnsafeMutableBytes { bytes in
-                    #if canImport(Glibc)
-                    Glibc.read(descriptor, bytes.baseAddress, bytes.count)
-                    #else
-                    Darwin.read(descriptor, bytes.baseAddress, bytes.count)
-                    #endif
-                }
-                if count > 0 {
-                    deliver(Data(buffer[0..<count]))
-                } else if count < 0, errno == EINTR {
-                    continue
-                } else {
-                    break
-                }
-            }
-            deliver(nil)
-            try? handle.close()
-        }
-        thread.name = name
-        thread.start()
     }
 
     /// Writes bytes to the server's standard input.

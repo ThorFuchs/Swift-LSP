@@ -1,6 +1,7 @@
 # Swift-LSP
 
-A Language Server Protocol client for Swift apps on macOS, iOS and Linux.
+A Language Server Protocol client, and the server side to write language
+servers, for Swift apps on macOS, iOS and Linux.
 
 Swift-LSP connects editors to language servers such as `sourcekit-lsp`,
 `clangd`, `rust-analyzer`, `typescript-language-server` or `pyright`. It's the
@@ -53,6 +54,33 @@ incremental changes, `SemanticTokensClient` returns semantic tokens as UTF-16
 ranges together with the text they describe, and `DiagnosticsStore` collects
 published diagnostics. Initialize with `ClientCapabilities.swiftLSP` to
 advertise all of it.
+
+## Writing a language server
+
+The same package serves the other end. `LanguageClientConnection` passes a
+client's requests and notifications to your `LanguageServerHandler`, in
+order, and follows the protocol's lifecycle. An executable runs it over
+standard input and output; an app runs it in-process over an
+`InMemoryTransport`, with its editor connected to the other end:
+
+```swift
+struct EchoServer: LanguageServerHandler {
+    func handle(_ request: any _RequestType, connection: LanguageClientConnection) async -> LSPResult<any ResponseType> {
+        switch request {
+        case is InitializeRequest:
+            return .success(InitializeResult(capabilities: ServerCapabilities(hoverProvider: .bool(true))))
+        case is ShutdownRequest:
+            return .success(VoidResponse())
+        default:
+            return .failure(.methodNotFound(type(of: request).method))
+        }
+    }
+}
+
+let connection = LanguageClientConnection(transport: FileHandleTransport.standardIO, handler: EchoServer())
+let clean = try await connection.run()   // after `exit`
+exit(clean ? 0 : 1)
+```
 
 `ProcessTransport` runs on macOS and Linux. Inside the macOS App Sandbox it
 can only launch executables in the app's bundle, and iOS apps can't launch

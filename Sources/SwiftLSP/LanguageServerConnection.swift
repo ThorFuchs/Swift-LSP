@@ -193,23 +193,14 @@ public actor LanguageServerConnection {
     // MARK: Receiving
 
     private func receive(_ body: Data) async {
-        let json: JSON
-        do {
-            json = try JSONParser().parse(body)
-        } catch {
-            return
-        }
-        guard let object = json.objectValue else { return }
-        let method = object["method"]?.stringValue
-        let id = object["id"].flatMap { try? JSONValueDecoder().decode(RequestID.self, from: $0) }
-        switch (method, id) {
-        case let (method?, id?):
-            await handleRequest(method: method, id: id, params: object["params"])
-        case let (method?, nil):
-            handleNotification(method: method, params: object["params"])
-        case let (nil, id?):
-            handleResponse(id: id, result: object["result"], error: object["error"])
-        default:
+        switch JSONRPC.parse(body) {
+        case let .request(method, id, params)?:
+            await handleRequest(method: method, id: id, params: params)
+        case let .notification(method, params)?:
+            handleNotification(method: method, params: params)
+        case let .response(id, result, error)?:
+            handleResponse(id: id, result: result, error: error)
+        case nil:
             break
         }
     }
@@ -217,9 +208,7 @@ public actor LanguageServerConnection {
     private func handleResponse(id: RequestID, result: JSON?, error: JSON?) {
         guard let entry = pending.removeValue(forKey: id) else { return }
         if let error, error != .null {
-            let responseError = (try? JSONValueDecoder().decode(ResponseError.self, from: error))
-                ?? ResponseError(code: .internalError, message: "unreadable error response")
-            entry.continuation.resume(throwing: responseError)
+            entry.continuation.resume(throwing: JSONRPC.decodeError(error))
             return
         }
         do {
@@ -231,7 +220,7 @@ public actor LanguageServerConnection {
 
     private func handleNotification(method: String, params: JSON?) {
         if let type = registry.notificationType(for: method),
-           let notification = try? JSONValueDecoder().decode(type, from: params ?? Self.emptyObject) {
+           let notification = try? JSONValueDecoder().decode(type, from: params ?? JSONRPC.emptyObject) {
             publish(.known(notification))
         } else {
             let value = params.flatMap { try? JSONValueDecoder().decode(LSPAny.self, from: $0) }
@@ -243,7 +232,7 @@ public actor LanguageServerConnection {
         let result: LSPResult<any ResponseType>
         if let type = registry.requestType(for: method) {
             do {
-                let request = try JSONValueDecoder().decode(type, from: params ?? Self.emptyObject)
+                let request = try JSONValueDecoder().decode(type, from: params ?? JSONRPC.emptyObject)
                 result = await serverRequestHandler(request)
             } catch {
                 result = .failure(.invalidParams("\(error)"))
@@ -269,64 +258,20 @@ public actor LanguageServerConnection {
 
     // MARK: Encoding
 
-    private static let emptyObject = JSON.object(try! JSONObject())
-
     private func encodeRequest<Request: RequestType>(_ request: Request, id: RequestID) throws -> Data {
-        var members: [(String, JSON)] = [
-            ("jsonrpc", .string("2.0")),
-            ("id", try JSONValueEncoder().encode(id)),
-            ("method", .string(Request.method)),
-        ]
-        if let params = try Self.params(request) { members.append(("params", params)) }
-        return try Self.write(members)
+        try JSONRPC.encodeRequest(request, id: id)
     }
 
     private func encodeNotification<Notification: NotificationType>(_ notification: Notification) throws -> Data {
-        var members: [(String, JSON)] = [
-            ("jsonrpc", .string("2.0")),
-            ("method", .string(Notification.method)),
-        ]
-        if let params = try Self.params(notification) { members.append(("params", params)) }
-        return try Self.write(members)
+        try JSONRPC.encodeNotification(notification)
     }
 
     private func encodeResponse(_ result: LSPResult<any ResponseType>, id: RequestID) throws -> Data {
-        var members: [(String, JSON)] = [
-            ("jsonrpc", .string("2.0")),
-            ("id", try JSONValueEncoder().encode(id)),
-        ]
-        switch result {
-        case .success(let response):
-            let value = try JSONValueEncoder().encode(response)
-            // A response without content, such as `VoidResponse`, is `null`.
-            let isEmpty = value.objectValue.map { $0.members.isEmpty } ?? false
-            members.append(("result", isEmpty ? .null : value))
-        case .failure(let error):
-            members.append(("error", try JSONValueEncoder().encode(error)))
-        }
-        return try Self.write(members)
-    }
-
-    /// The `params` member, omitted for messages without content.
-    private static func params(_ message: some Encodable) throws -> JSON? {
-        let value = try JSONValueEncoder().encode(message)
-        if let object = value.objectValue, object.members.isEmpty { return nil }
-        return value
-    }
-
-    private static func write(_ members: [(String, JSON)]) throws -> Data {
-        let object = try JSONObject(members: members.map { JSONMember($0.0, value: $0.1) })
-        return try JSONWriter(options: .init(indentation: nil, keyOrder: .insertion)).write(.object(object))
+        try JSONRPC.encodeResponse(result, id: id)
     }
 
     private static func decodeResult<Response: ResponseType>(_ type: Response.Type, from json: JSON) throws -> any ResponseType {
-        do {
-            return try JSONValueDecoder().decode(type, from: json)
-        } catch {
-            // Responses without content arrive as `null`.
-            if json == .null { return try JSONValueDecoder().decode(type, from: emptyObject) }
-            throw error
-        }
+        try JSONRPC.decodeResult(type, from: json)
     }
 }
 
