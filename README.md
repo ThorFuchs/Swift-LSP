@@ -12,9 +12,9 @@ IDE layer on top of [Swift-Highlight](https://github.com/ThorFuchs/Swift-Highlig
   completion, navigation and refactoring, once a server answers.
 
 > **Status:** early. The connection, a process transport, the lifecycle,
-> document sync, semantic tokens and diagnostics work against `sourcekit-lsp`.
-> The editor overlay and remote transports follow the
-> [plan](https://github.com/ThorFuchs/Swift-LSP/issues/1).
+> document sync, semantic tokens and diagnostics work against `sourcekit-lsp`,
+> also inside Swift-Highlight's editor. Remote transports and IDE features
+> follow the [plan](https://github.com/ThorFuchs/Swift-LSP/issues/1).
 
 ## Building blocks
 
@@ -40,6 +40,11 @@ let result = try await connection.initialize(InitializeRequest(
 // … requests, notifications …
 try await connection.shutdown()
 ```
+
+`SwiftLSPEditor` puts it in Swift-Highlight's editor: an
+`EditorLanguageSession` connects a `CodeTextView` to a server, sends its
+edits incrementally and shows semantic tokens over the syntax colors and
+diagnostics as underlines, gutter marks and inline messages.
 
 For editors, `DocumentSynchronizer` sends a text view's edits as coalesced
 incremental changes, `SemanticTokensClient` returns semantic tokens as UTF-16
