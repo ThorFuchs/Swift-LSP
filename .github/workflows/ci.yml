@@ -54,7 +54,8 @@ jobs:
   macos:
     name: macOS
     needs: changes
-    if: needs.changes.outputs.apple == 'true'
+    # Runs when the change needs it, and also when the decision failed.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.apple == 'true') }}
     runs-on: xcode-27
     timeout-minutes: 45
     env:
