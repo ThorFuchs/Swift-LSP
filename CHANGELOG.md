@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.2.0
+
+See the [0.2.0 release notes](Documentation/RELEASE-NOTES-0.2.0.md).
+
 - **Language servers.** `LanguageClientConnection` is the server's end of a
   connection: it passes the client's requests and notifications to a
   `LanguageServerHandler` one at a time, in order, answers them, and sends
