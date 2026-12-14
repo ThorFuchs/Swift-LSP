@@ -3,12 +3,13 @@ public import LanguageServerProtocol
 extension ClientCapabilities {
     /// The capabilities Swift-LSP implements: UTF-16 positions, incremental
     /// document sync, semantic tokens (full, delta and range, relative
-    /// format) with every standard type and modifier, and published
-    /// diagnostics.
+    /// format) with every standard type and modifier, published
+    /// diagnostics, and hierarchical document symbols for outlines.
     public static var swiftLSP: ClientCapabilities {
         ClientCapabilities(
             textDocument: TextDocumentClientCapabilities(
                 synchronization: .init(didSave: false),
+                documentSymbol: .init(hierarchicalDocumentSymbolSupport: true),
                 publishDiagnostics: .init(),
                 semanticTokens: .init(
                     requests: .init(range: .bool(true), full: .value(.init(delta: true))),

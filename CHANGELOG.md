@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Outlines.** `DocumentOutline` requests `textDocument/documentSymbol` after
+  flushing pending edits and returns a tree of `OutlineItem`s with UTF-16
+  ranges, stable tree-position ids for lists, `flattened(_:)` and
+  `item(containing:in:)` (the section the cursor is in). Flat
+  `SymbolInformation` answers are nested by range. `ClientCapabilities.swiftLSP`
+  announces hierarchical document symbols.
+- `EditorDocumentClient` asks for the outline after edits (`outlineDelay`,
+  `refreshOutline()`, `onOutline`, `providesOutline`), and
+  `EditorLanguageModel.outline` holds it for SwiftUI.
+
 ## 0.2.0
 
 See the [0.2.0 release notes](Documentation/RELEASE-NOTES-0.2.0.md).
