@@ -45,9 +45,12 @@ jobs:
         with:
           persist-credentials: false
       - run: swift --version
-      - run: swift build
-      - run: swift test
-      - run: swift build -c release
+      # Platform-independent tests run on Linux only. macOS builds everything,
+      # including the tests, and runs the suites with Darwin-specific code
+      # paths: process and file-handle transports and sourcekit-lsp via xcrun.
+      - run: swift build --build-tests
+      - name: Test the Darwin-specific suites
+        run: swift test --skip-build --filter 'ProcessTransportTests|LanguageClientConnectionTests|SourceKitLSPIntegrationTests|EditorDocumentClientTests|EditorLanguageSessionTests'
       - name: Build for the iOS Simulator
         run: |
           xcodebuild -list
