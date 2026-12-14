@@ -10,6 +10,23 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
+  # The macOS runners are scarce: the macOS job checks Apple Foundation (file
+  # handles, processes, Dispatch) and the iOS build, and starts only when the
+  # change touches the package (Tools/changed-areas.py). Release builds run on
+  # Linux only.
+  changes:
+    name: Whether this change needs macOS
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      apple: ${{ steps.areas.outputs.apple }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: areas
+        run: python3 Tools/changed-areas.py
   linux:
     name: Linux (Swift 6.4, ${{ matrix.architecture }})
     runs-on: ${{ matrix.runner }}
@@ -36,6 +53,9 @@ jobs:
       - run: swift build -c release
   macos:
     name: macOS
+    needs: changes
+    # Runs when the change needs it, and also when the decision failed.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.apple == 'true') }}
     runs-on: xcode-27
     timeout-minutes: 45
     env:
@@ -47,7 +67,6 @@ jobs:
       - run: swift --version
       - run: swift build
       - run: swift test
-      - run: swift build -c release
       - name: Build for the iOS Simulator
         run: |
           xcodebuild -list
