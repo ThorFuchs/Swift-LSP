@@ -34,6 +34,7 @@ jobs:
       - run: swift build
       - run: swift test
       - run: swift build -c release
+  # The hosted macOS runner is scarce: keep this job to Apple-specific checks.
   macos:
     name: macOS
     runs-on: xcode-27
@@ -46,8 +47,14 @@ jobs:
           persist-credentials: false
       - run: swift --version
       - run: swift build
-      - run: swift test
-      - run: swift build -c release
+      - name: Test Apple- and Darwin-specific suites
+        # Linux runs the whole suite and the release build. macOS repeats only
+        # what differs there: the editor module (macOS/iOS only), processes and
+        # pipes (Darwin instead of Glibc) and sourcekit-lsp from Xcode.
+        # Add new platform-dependent suites here.
+        run: >
+          swift test --filter
+          'SwiftLSPEditorTests|ProcessTransportTests|SourceKitLSPIntegrationTests|fileHandleTransport'
       - name: Build for the iOS Simulator
         run: |
           xcodebuild -list
