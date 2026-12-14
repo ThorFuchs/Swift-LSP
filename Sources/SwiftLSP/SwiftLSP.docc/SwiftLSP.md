@@ -115,7 +115,22 @@ func highlight(_ connection: LanguageServerConnection, file: URL, text: String) 
 ```
 
 Tokens always come with the snapshot they refer to; when the text has
-changed since, request them again. `sourcekit-lsp` reports tokens for
+changed since, request them again.
+
+``DocumentOutline`` does the same for `textDocument/documentSymbol`: it
+flushes pending edits and returns the document's outline, such as its types
+and functions or a markup document's headings, as a tree of ``OutlineItem``s
+with UTF-16 ranges. Servers that answer with a flat `SymbolInformation` list
+get nested by range.
+
+```swift
+if DocumentOutline.isSupported(by: result.capabilities),
+   let outline = try await DocumentOutline.request(uri, connection: connection, synchronizer: documents) {
+    for (item, depth) in DocumentOutline.flattened(outline.items) {
+        print(String(repeating: "  ", count: depth) + item.name, item.selectionRange)
+    }
+}
+``` `sourcekit-lsp` reports tokens for
 references, not for declarations and keywords, so keep Swift-Highlight's
 syntactic colors underneath.
 
@@ -151,6 +166,11 @@ syntactic colors underneath.
 - ``SemanticTokenDecoder``
 - ``SemanticTokensError``
 - ``DiagnosticsStore``
+
+### Outline
+
+- ``DocumentOutline``
+- ``OutlineItem``
 
 ### Encoding
 

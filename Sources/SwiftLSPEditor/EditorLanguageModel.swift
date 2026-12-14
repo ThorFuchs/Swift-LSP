@@ -26,6 +26,9 @@ public final class EditorLanguageModel {
     public private(set) var semanticHighlights: [SemanticHighlight] = []
     /// Diagnostics for the editor's text.
     public private(set) var diagnostics: [CodeDiagnostic] = []
+    /// The outline of the editor's text, such as its headings, if the server
+    /// provides one (`textDocument/documentSymbol`).
+    public private(set) var outline: [OutlineItem] = []
 
     /// The client that talks to the server.
     @ObservationIgnored public let client: EditorDocumentClient
@@ -59,6 +62,7 @@ public final class EditorLanguageModel {
         client.currentText = { [weak self] in self?.text }
         client.onSemanticHighlights = { [weak self] in self?.semanticHighlights = $0 }
         client.onDiagnostics = { [weak self] in self?.diagnostics = $0 }
+        client.onOutline = { [weak self] in self?.outline = $0 }
     }
 
     /// Opens the document on the server.

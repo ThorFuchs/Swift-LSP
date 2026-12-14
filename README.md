@@ -47,12 +47,15 @@ try await connection.shutdown()
 edits incrementally and shows semantic tokens over the syntax colors and
 diagnostics as underlines, gutter marks and inline messages. In SwiftUI,
 `EditorLanguageModel` feeds `CodeEditor`'s `codeSemanticHighlights(_:)` and
-`codeDiagnostics(_:)`.
+`codeDiagnostics(_:)`, and its `outline` lists the document's symbols or
+headings for an outline sidebar.
 
 For editors, `DocumentSynchronizer` sends a text view's edits as coalesced
 incremental changes, `SemanticTokensClient` returns semantic tokens as UTF-16
-ranges together with the text they describe, and `DiagnosticsStore` collects
-published diagnostics. Initialize with `ClientCapabilities.swiftLSP` to
+ranges together with the text they describe, `DiagnosticsStore` collects
+published diagnostics, and `DocumentOutline` requests
+`textDocument/documentSymbol` and returns a tree of `OutlineItem`s with UTF-16
+ranges. Initialize with `ClientCapabilities.swiftLSP` to
 advertise all of it.
 
 ## Writing a language server

@@ -5,12 +5,14 @@ public import SwiftHighlight
 public import SwiftLSP
 
 /// Keeps one editor document in sync with a language server and delivers
-/// its semantic highlights and diagnostics, independent of the text view.
+/// its semantic highlights, diagnostics and outline, independent of the text
+/// view.
 ///
 /// ``EditorLanguageSession`` uses it for a `CodeTextView`, and
 /// ``EditorLanguageModel`` for SwiftUI's `CodeEditor`. Use it directly for
 /// another editor: report edits with ``edit(editedRange:changeInLength:text:)``
-/// and show what ``onSemanticHighlights`` and ``onDiagnostics`` deliver.
+/// and show what ``onSemanticHighlights``, ``onDiagnostics`` and
+/// ``onOutline`` deliver.
 ///
 /// Results are delivered only when they describe the text
 /// ``currentText`` returns, so they never land on an older text. Requests in
@@ -32,6 +34,14 @@ public final class EditorDocumentClient {
     public var onSemanticHighlights: ([SemanticHighlight]) -> Void = { _ in }
     /// Receives diagnostics for the current text.
     public var onDiagnostics: ([CodeDiagnostic]) -> Void = { _ in }
+    /// How long the client waits after the last edit before asking for the
+    /// outline. Defaults to 400 milliseconds.
+    public var outlineDelay: Duration = .milliseconds(400)
+    /// Receives the outline (`textDocument/documentSymbol`) of the current
+    /// text, if the server provides one.
+    public var onOutline: ([OutlineItem]) -> Void = { _ in }
+    /// Whether the server provides an outline.
+    public let providesOutline: Bool
 
     private let language: Language
     private let synchronizer: DocumentSynchronizer
@@ -40,6 +50,8 @@ public final class EditorDocumentClient {
     private var edits: AsyncStream<Edit>.Continuation?
     private var tasks: [Task<Void, Never>] = []
     private var tokenGeneration = 0
+    private var outlineGeneration = 0
+    private let connection: LanguageServerConnection
     /// Whether the document is open on the server.
     public private(set) var isOpen = false
 
@@ -77,6 +89,8 @@ public final class EditorDocumentClient {
             coalescingDelay: coalescingDelay
         )
         self.synchronizer = synchronizer
+        self.connection = connection
+        providesOutline = DocumentOutline.isSupported(by: capabilities)
         tokens = capabilities.semanticTokensProvider.map {
             SemanticTokensClient(connection: connection, synchronizer: synchronizer, options: $0)
         }
@@ -98,6 +112,7 @@ public final class EditorDocumentClient {
             for await edit in stream {
                 await synchronizer.edit(uri, editedRange: edit.range, changeInLength: edit.changeInLength, newText: edit.text)
                 self?.scheduleTokens()
+                self?.scheduleOutline()
             }
         })
 
@@ -109,6 +124,7 @@ public final class EditorDocumentClient {
         })
         await deliverDiagnostics()
         scheduleTokens(after: .zero)
+        scheduleOutline(after: .zero)
     }
 
     /// Reports an edit: the edited range in the new text, the change in
@@ -120,6 +136,11 @@ public final class EditorDocumentClient {
     /// Requests semantic tokens now, for example after the theme changed.
     public func refreshSemanticTokens() {
         scheduleTokens(after: .zero)
+    }
+
+    /// Requests the outline now.
+    public func refreshOutline() {
+        scheduleOutline(after: .zero)
     }
 
     /// Stops delivering results and closes the document on the server.
@@ -152,6 +173,26 @@ public final class EditorDocumentClient {
         guard let tokens, isOpen, let result = try? await tokens.tokens(for: uri) else { return }
         guard tokenGeneration == generation, currentText() == result.snapshot.text else { return }
         onSemanticHighlights(EditorTranslation.semanticHighlights(result.tokens, scope: scope))
+    }
+
+    private func scheduleOutline(after delay: Duration? = nil) {
+        guard providesOutline else { return }
+        outlineGeneration += 1
+        let generation = outlineGeneration
+        let wait = delay ?? outlineDelay
+        Task { [weak self] in
+            if wait > .zero { try? await Task.sleep(for: wait) }
+            guard let self, self.outlineGeneration == generation else { return }
+            await self.refreshOutline(generation: generation)
+        }
+    }
+
+    private func refreshOutline(generation: Int) async {
+        guard isOpen, let result = try? await DocumentOutline.request(
+            uri, connection: connection, synchronizer: synchronizer
+        ) else { return }
+        guard outlineGeneration == generation, currentText() == result.snapshot.text else { return }
+        onOutline(result.items)
     }
 
     private func deliverDiagnostics() async {

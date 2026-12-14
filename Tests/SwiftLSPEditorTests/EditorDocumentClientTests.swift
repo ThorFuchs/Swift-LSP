@@ -24,6 +24,11 @@ struct EditorDocumentClientTests {
 
         let reference = (source as NSString).range(of: "Counter()").location
         try await waitFor("semantic tokens") { model.semanticHighlights.contains { $0.range.location == reference } }
+        #expect(model.client.providesOutline)
+        try await waitFor("outline") { model.outline.contains { $0.name == "Counter" } }
+        let counter = try #require(model.outline.first { $0.name == "Counter" })
+        #expect(counter.children.map(\.name) == ["value"])
+        #expect((source as NSString).substring(with: counter.selectionRange) == "Counter")
 
         // An edit reported like CodeEditor's onCodeEdit does.
         let insertion = "let broken = missingName\n"
@@ -54,9 +59,11 @@ struct EditorDocumentClientTests {
         var delivered = 0
         client.onSemanticHighlights = { _ in delivered += 1 }
         client.onDiagnostics = { _ in delivered += 1 }
+        client.onOutline = { _ in delivered += 1 }
         client.tokenDelay = .milliseconds(10)
         try await client.open(text: source)
         client.refreshSemanticTokens()
+        client.refreshOutline()
         try await Task.sleep(for: .seconds(2))
         #expect(delivered == 0)
         try await client.close()
