@@ -38,8 +38,8 @@ outlines that were there already.
 ## Compatibility
 
 No public API is removed or changed; everything here is an addition.
-`SwiftLSPEditor` now requires Swift-Highlight 1.6.0 or later, the release
-that added the editor's completion, hover and definition hooks. The other
+`SwiftLSPEditor` now requires Swift-Highlight 1.9.0 or later, the release
+that added the editor's go-to-definition action. The other
 requirements are unchanged: Swift tools 6.4; macOS 15, iOS 18 and Linux;
 `SwiftLSPEditor`'s editor types require macOS 27 or iOS 27.
 

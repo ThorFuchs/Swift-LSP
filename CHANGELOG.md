@@ -28,7 +28,8 @@ See the [0.4.0 release notes](Documentation/RELEASE-NOTES-0.4.0.md).
 - `EditorLanguageSession` installs completion, hover and go to definition in
   its `CodeTextView`; definitions in the same document are selected, others
   go to `onDefinition`.
-- `SwiftLSPEditor` requires Swift-Highlight 1.6.0 or later.
+- `SwiftLSPEditor` requires Swift-Highlight 1.9.0 or later, for the editor's
+  go-to-definition action.
 
 ## 0.3.0
 

@@ -18,9 +18,9 @@ let package = Package(
             .upToNextMinor(from: "0.0.10")
         ),
         // The editor's overlays (SemanticHighlight, CodeDiagnostic, edit
-        // observation) arrived in 1.5.1; completion, hover and go to
-        // definition in 1.6.0.
-        .package(url: "https://github.com/ThorFuchs/Swift-Highlight.git", from: "1.6.0"),
+        // observation) arrived in 1.5.1, completion and hover in 1.6.0, go
+        // to definition in 1.9.0.
+        .package(url: "https://github.com/ThorFuchs/Swift-Highlight.git", from: "1.9.0"),
     ],
     targets: [
         .target(
