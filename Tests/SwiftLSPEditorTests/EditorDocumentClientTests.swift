@@ -108,7 +108,7 @@ struct EditorDocumentClientTests {
 
         let definitions = await model.definitions(text: edited, offset: reference)
         let definition = try #require(definitions.first)
-        #expect(definition.uri == DocumentURI(file))
+        #expect(definition.isIn(DocumentURI(file)))
         #expect((edited as NSString).substring(with: definition.range(in: edited)) == "Counter")
 
         try await model.stop()

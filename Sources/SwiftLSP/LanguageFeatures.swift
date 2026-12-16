@@ -33,6 +33,23 @@ public struct DocumentLocation: Sendable, Hashable {
         self.init(uri: link.targetUri, range: link.targetRange, selectionRange: link.targetSelectionRange)
     }
 
+    /// Whether the location is in the document `other`.
+    ///
+    /// File URIs match when they name the same file after resolving
+    /// symbolic links, since servers such as sourcekit-lsp report real
+    /// paths: `/private/var/…` on macOS for a document opened as
+    /// `/var/…`.
+    public func isIn(_ other: DocumentURI) -> Bool {
+        if uri == other { return true }
+        guard let file = uri.fileURL, let otherFile = other.fileURL else { return false }
+        return Self.realPath(file) == Self.realPath(otherFile)
+    }
+
+    /// A file URL's path with symbolic links resolved, for comparing files.
+    public static func realPath(_ url: URL) -> String {
+        url.standardizedFileURL.resolvingSymlinksInPath().path
+    }
+
     /// The UTF-16 range of ``selectionRange`` in the target's text.
     ///
     /// Some servers, such as sourcekit-lsp, point to the start of a name

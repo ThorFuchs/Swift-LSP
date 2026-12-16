@@ -125,7 +125,7 @@ public final class EditorLanguageSession {
     /// ``onDefinition``.
     private func show(_ locations: [DocumentLocation], from text: String) {
         guard !locations.isEmpty else { return }
-        if let local = locations.first(where: { $0.uri == uri }), let textView, textView.string == text {
+        if let local = locations.first(where: { $0.isIn(uri) }), let textView, textView.string == text {
             let range = local.range(in: text)
             #if os(macOS)
             textView.setSelectedRange(range)

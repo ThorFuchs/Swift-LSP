@@ -12,6 +12,8 @@ See the [0.4.0 release notes](Documentation/RELEASE-NOTES-0.4.0.md).
   Definitions and references come back as `DocumentLocation`s (from
   `Location`s or `LocationLink`s); `range(in:)` covers the whole name when a
   server points to its start with an empty range, as sourcekit-lsp does.
+  `isIn(_:)` matches documents through symbolic links, since servers report
+  real paths (`/private/var/…` on macOS).
   `ClientCapabilities.swiftLSP` announces snippets, completion context,
   Markdown hover and location links.
 - `EditorDocumentClient` and `EditorLanguageModel` answer

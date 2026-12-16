@@ -22,12 +22,28 @@ struct LanguageFeaturesTests {
         let locations = DocumentLocation.locations(from: .locations([Location(uri: uri, range: name)]))
         #expect(locations.first?.selectionRange == name)
         #expect(DocumentLocation.locations(from: nil).isEmpty)
+        #expect(links[0].isIn(uri))
+        #expect(!links[0].isIn(DocumentURI(URL(fileURLWithPath: "/tmp/B.swift"))))
 
         let text = "// A\nstruct Thing {\n}\n"
         #expect(links[0].range(in: text) == NSRange(location: 12, length: 5))
         // An empty range at a name covers the name.
         let start = Position(line: 1, utf16index: 7)
         #expect(DocumentLocation(uri: uri, range: start..<start).range(in: text) == NSRange(location: 12, length: 5))
+    }
+
+    @Test func filesMatchThroughSymbolicLinks() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("swift-lsp-link-\(UUID().uuidString)")
+        let real = base.appendingPathComponent("real")
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let link = base.appendingPathComponent("link")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+        let file = real.appendingPathComponent("A.swift")
+        try Data().write(to: file)
+        let start = Position(line: 0, utf16index: 0)
+        let location = DocumentLocation(uri: DocumentURI(file), range: start..<start)
+        #expect(location.isIn(DocumentURI(link.appendingPathComponent("A.swift"))))
     }
 
     @Test func capabilitiesSayWhatTheServerOffers() {

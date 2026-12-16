@@ -16,7 +16,9 @@ outlines that were there already.
   `references`. Definitions and references come back as `DocumentLocation`s,
   from `Location`s and `LocationLink`s alike; `range(in:)` turns them into
   UTF-16 ranges and covers the whole name when a server points to its start
-  with an empty range, as sourcekit-lsp does.
+  with an empty range, as sourcekit-lsp does. `isIn(_:)` tells whether a
+  location is in a given document, also through symbolic links, since
+  servers report real paths such as `/private/var/…` on macOS.
 - **Editor.** `EditorDocumentClient` and `EditorLanguageModel` answer
   `completions(text:insertionPoint:trigger:)`, `hover(text:offset:)`,
   `definitions(text:offset:)` and `references(text:offset:)`, whose
