@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
+
+See the [0.4.0 release notes](Documentation/RELEASE-NOTES-0.4.0.md).
 
 - **Quick fixes.** `EditorDocumentClient.fixes(for:in:)` (and
   `EditorLanguageModel.fixes(for:in:)`) asks `textDocument/codeAction` for
@@ -12,7 +14,7 @@
   `ClientCapabilities.swiftLSP` announces quick-fix code action literals, and
   `EditorLanguageSession` sets the text view's `fixProvider` when the server
   has code actions.
-  Requires Swift-Highlight 1.10.0.
+  Requires Swift-Highlight 1.10.0 (was 1.5.1).
 
 ## 0.3.0
 
