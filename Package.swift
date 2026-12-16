@@ -18,9 +18,8 @@ let package = Package(
             .upToNextMinor(from: "0.0.10")
         ),
         // The editor and its overlays (SemanticHighlight, CodeDiagnostic,
-        // edit observation) arrived in 1.5.1; CodeFix comes with 1.10.0 and
-        // is on this branch until then.
-        .package(url: "https://github.com/ThorFuchs/Swift-Highlight.git", branch: "claude/project-thread-76v2o9"),
+        // edit observation) arrived in 1.5.1, CodeFix in 1.10.0.
+        .package(url: "https://github.com/ThorFuchs/Swift-Highlight.git", from: "1.10.0"),
     ],
     targets: [
         .target(
