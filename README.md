@@ -93,7 +93,7 @@ processes; a remote transport is planned for both.
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/ThorFuchs/Swift-LSP.git", from: "0.2.0")
+    .package(url: "https://github.com/ThorFuchs/Swift-LSP.git", from: "0.3.0")
 ],
 targets: [
     .target(name: "YourTarget", dependencies: [
@@ -104,8 +104,8 @@ targets: [
 ]
 ```
 
-Before 1.0.0, a minor version may change API; `from: "0.2.0"` stays below
-0.3.0.
+Before 1.0.0, a minor version may change API; `from: "0.3.0"` stays below
+0.4.0.
 
 ## Requirements
 

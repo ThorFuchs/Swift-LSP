@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.3.0
+
+See the [0.3.0 release notes](Documentation/RELEASE-NOTES-0.3.0.md).
+
 - **Outlines.** `DocumentOutline` requests `textDocument/documentSymbol` after
   flushing pending edits and returns a tree of `OutlineItem`s with UTF-16
   ranges, stable tree-position ids for lists, `flattened(_:)` and
