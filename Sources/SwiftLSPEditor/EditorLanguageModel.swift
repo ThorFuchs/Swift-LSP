@@ -18,6 +18,13 @@ public import SwiftLSP
 ///     .onCodeEdit { range, delta, text in
 ///         model.edit(editedRange: range, changeInLength: delta, text: text)
 ///     }
+///     .codeCompletions(triggerCharacters: model.client.completionTriggerCharacters) { text, point, trigger in
+///         await model.completions(text: text, insertionPoint: point, trigger: trigger)
+///     }
+///     .codeHover { text, offset in await model.hover(text: text, offset: offset) }
+///     .codeDefinition { text, offset in
+///         Task { open(await model.definitions(text: text, offset: offset)) }
+///     }
 /// ```
 @MainActor
 @Observable
@@ -84,6 +91,28 @@ public final class EditorLanguageModel {
     /// ```
     public func fixes(for diagnostics: [CodeDiagnostic], in text: String) async -> [CodeFix] {
         await client.fixes(for: diagnostics, in: text)
+    }
+
+    /// Completions at a UTF-16 insertion point of the editor's text; see
+    /// ``EditorDocumentClient/completions(text:insertionPoint:trigger:)``.
+    public func completions(text: String, insertionPoint: Int, trigger: CodeCompletionTrigger) async -> [CodeCompletion] {
+        await client.completions(text: text, insertionPoint: insertionPoint, trigger: trigger)
+    }
+
+    /// Hover information at a UTF-16 offset of the editor's text, or `nil`.
+    public func hover(text: String, offset: Int) async -> CodeHover? {
+        await client.hover(text: text, offset: offset)
+    }
+
+    /// The definitions of the symbol at a UTF-16 offset of the editor's
+    /// text.
+    public func definitions(text: String, offset: Int) async -> [DocumentLocation] {
+        await client.definitions(text: text, offset: offset)
+    }
+
+    /// The references to the symbol at a UTF-16 offset of the editor's text.
+    public func references(text: String, offset: Int) async -> [DocumentLocation] {
+        await client.references(text: text, offset: offset)
     }
 
     /// Closes the document on the server.

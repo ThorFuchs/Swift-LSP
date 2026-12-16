@@ -17,8 +17,9 @@ let package = Package(
             url: "https://github.com/swiftlang/swift-tools-protocols.git",
             .upToNextMinor(from: "0.0.10")
         ),
-        // The editor and its overlays (SemanticHighlight, CodeDiagnostic,
-        // edit observation) arrived in 1.5.1, CodeFix in 1.10.0.
+        // The editor's overlays (SemanticHighlight, CodeDiagnostic, edit
+        // observation) arrived in 1.5.1, completion and hover in 1.6.0, go
+        // to definition in 1.9.0, CodeFix in 1.10.0.
         .package(url: "https://github.com/ThorFuchs/Swift-Highlight.git", from: "1.10.0"),
     ],
     targets: [

@@ -13,9 +13,10 @@ IDE layer on top of [Swift-Highlight](https://github.com/ThorFuchs/Swift-Highlig
   completion, navigation and refactoring, once a server answers.
 
 > **Status:** early. The connection, a process transport, the lifecycle,
-> document sync, semantic tokens and diagnostics work against `sourcekit-lsp`,
-> also inside Swift-Highlight's editor. Remote transports and IDE features
-> follow the [plan](https://github.com/ThorFuchs/Swift-LSP/issues/1).
+> document sync, semantic tokens, diagnostics, outlines, completion, hover and
+> go to definition work against `sourcekit-lsp`, also inside
+> Swift-Highlight's editor. Remote transports and refactoring follow the
+> [plan](https://github.com/ThorFuchs/Swift-LSP/issues/1).
 
 ## Building blocks
 
@@ -45,18 +46,26 @@ try await connection.shutdown()
 `SwiftLSPEditor` puts it in Swift-Highlight's editor: an
 `EditorLanguageSession` connects a `CodeTextView` to a server, sends its
 edits incrementally and shows semantic tokens over the syntax colors and
-diagnostics as underlines, gutter marks and inline messages. In SwiftUI,
+diagnostics as underlines, gutter marks and inline messages. It also offers
+the server's completions, shows hover information when the pointer rests on
+a symbol, and goes to definitions on Command-click: in the same document it
+selects them, others go to its `onDefinition`. In SwiftUI,
 `EditorLanguageModel` feeds `CodeEditor`'s `codeSemanticHighlights(_:)` and
-`codeDiagnostics(_:)`, and its `outline` lists the document's symbols or
-headings for an outline sidebar. `fixes(for:in:)` returns the server's quick
-fixes (`textDocument/codeAction`) for the editor's `codeFixes(provider:)`.
+`codeDiagnostics(_:)`, its `completions`, `hover` and `definitions` fit
+`codeCompletions`, `codeHover` and `codeDefinition`, and its `outline` lists
+the document's symbols or headings for an outline sidebar. `fixes(for:in:)`
+returns the server's quick fixes (`textDocument/codeAction`) for the editor's
+`codeFixes(provider:)`.
 
 For editors, `DocumentSynchronizer` sends a text view's edits as coalesced
 incremental changes, `SemanticTokensClient` returns semantic tokens as UTF-16
 ranges together with the text they describe, `DiagnosticsStore` collects
 published diagnostics, and `DocumentOutline` requests
 `textDocument/documentSymbol` and returns a tree of `OutlineItem`s with UTF-16
-ranges. Initialize with `ClientCapabilities.swiftLSP` to
+ranges. `LanguageFeatures` asks for completions, hover, definitions and
+references at a UTF-16 offset, once the server has the text that offset
+refers to, and `DocumentLocation` holds the places definitions and
+references point to. Initialize with `ClientCapabilities.swiftLSP` to
 advertise all of it.
 
 ## Writing a language server
@@ -94,7 +103,7 @@ processes; a remote transport is planned for both.
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/ThorFuchs/Swift-LSP.git", from: "0.4.0")
+    .package(url: "https://github.com/ThorFuchs/Swift-LSP.git", from: "0.5.0")
 ],
 targets: [
     .target(name: "YourTarget", dependencies: [
@@ -105,8 +114,8 @@ targets: [
 ]
 ```
 
-Before 1.0.0, a minor version may change API; `from: "0.4.0"` stays below
-0.4.0.
+Before 1.0.0, a minor version may change API; `from: "0.5.0"` stays below
+0.6.0.
 
 ## Requirements
 
@@ -114,7 +123,7 @@ Swift tools 6.4 and Swift 6 language mode; macOS 15, iOS 18 and Linux, like
 the other packages of this ecosystem.
 
 All dependencies use version requirements, so Swift-LSP can be used by
-version: Swift-JSON 1.12 or later, Swift-Highlight 1.5.1 or later (only for
+version: Swift-JSON 1.12 or later, Swift-Highlight 1.10.0 or later (only for
 `SwiftLSPEditor`), and `swift-tools-protocols` 0.0.10 up to, but not
 including, 0.1.0. Its 0.0.x releases may change API, so that requirement
 stays below 0.1.0, and CI builds against the newest matching release.

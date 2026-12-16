@@ -4,15 +4,17 @@ public import LanguageServerProtocol
 public import SwiftHighlight
 public import SwiftLSP
 
-/// Keeps one editor document in sync with a language server and delivers
-/// its semantic highlights, diagnostics and outline, independent of the text
-/// view.
+/// Keeps one editor document in sync with a language server, delivers its
+/// semantic highlights, diagnostics and outline, and answers completion,
+/// hover and go-to-definition, independent of the text view.
 ///
 /// ``EditorLanguageSession`` uses it for a `CodeTextView`, and
 /// ``EditorLanguageModel`` for SwiftUI's `CodeEditor`. Use it directly for
 /// another editor: report edits with ``edit(editedRange:changeInLength:text:)``
 /// and show what ``onSemanticHighlights``, ``onDiagnostics`` and
-/// ``onOutline`` deliver.
+/// ``onOutline`` deliver. ``completions(text:insertionPoint:trigger:)``,
+/// ``hover(text:offset:)`` and ``definitions(text:offset:)`` fit
+/// `CodeTextView`'s and `CodeEditor`'s providers.
 ///
 /// Results are delivered only when they describe the text
 /// ``currentText`` returns, so they never land on an older text. Requests in
@@ -44,12 +46,23 @@ public final class EditorDocumentClient {
     public let providesOutline: Bool
     /// Whether the server provides fixes (`textDocument/codeAction`).
     public let providesFixes: Bool
+    /// Whether the server offers completions.
+    public let providesCompletions: Bool
+    /// The characters after which the server offers completions, such as
+    /// `.`; pass them to the editor's completion settings.
+    public let completionTriggerCharacters: Set<Character>
+    /// Whether the server shows hover information.
+    public let providesHover: Bool
+    /// Whether the server finds definitions.
+    public let providesDefinitions: Bool
+    /// Whether the server finds references.
+    public let providesReferences: Bool
 
     private let language: Language
     private let synchronizer: DocumentSynchronizer
     private let tokens: SemanticTokensClient?
     private let diagnosticsStore: DiagnosticsStore
-    private var edits: AsyncStream<Edit>.Continuation?
+    private var edits: AsyncStream<Step>.Continuation?
     private var tasks: [Task<Void, Never>] = []
     private var tokenGeneration = 0
     private var outlineGeneration = 0
@@ -57,11 +70,14 @@ public final class EditorDocumentClient {
     /// Whether the document is open on the server.
     public private(set) var isOpen = false
 
-    private struct Edit: Sendable {
-        let range: NSRange
-        let changeInLength: Int
-        let text: String
+    /// An edit to send, or a point the caller waits for until the edits
+    /// before it are recorded.
+    private enum Step: Sendable {
+        case edit(range: NSRange, changeInLength: Int, text: String)
+        case barrier(Int)
     }
+    private var barriers: [Int: CheckedContinuation<Void, Never>] = [:]
+    private var nextBarrier = 0
 
     /// Creates a client; ``open(text:)`` opens the document.
     ///
@@ -98,6 +114,11 @@ public final class EditorDocumentClient {
         case .value?: true
         case nil: false
         }
+        providesCompletions = LanguageFeatures.providesCompletions(capabilities)
+        completionTriggerCharacters = LanguageFeatures.completionTriggerCharacters(capabilities)
+        providesHover = LanguageFeatures.providesHover(capabilities)
+        providesDefinitions = LanguageFeatures.providesDefinitions(capabilities)
+        providesReferences = LanguageFeatures.providesReferences(capabilities)
         tokens = capabilities.semanticTokensProvider.map {
             SemanticTokensClient(connection: connection, synchronizer: synchronizer, options: $0)
         }
@@ -111,15 +132,20 @@ public final class EditorDocumentClient {
 
         // Edits go through one ordered stream, so the server sees them in
         // the order they happened.
-        let (stream, continuation) = AsyncStream<Edit>.makeStream()
+        let (stream, continuation) = AsyncStream<Step>.makeStream()
         edits = continuation
         let synchronizer = synchronizer
         let uri = uri
         tasks.append(Task { [weak self] in
-            for await edit in stream {
-                await synchronizer.edit(uri, editedRange: edit.range, changeInLength: edit.changeInLength, newText: edit.text)
-                self?.scheduleTokens()
-                self?.scheduleOutline()
+            for await step in stream {
+                switch step {
+                case .edit(let range, let changeInLength, let text):
+                    await synchronizer.edit(uri, editedRange: range, changeInLength: changeInLength, newText: text)
+                    self?.scheduleTokens()
+                    self?.scheduleOutline()
+                case .barrier(let id):
+                    self?.barriers.removeValue(forKey: id)?.resume()
+                }
             }
         })
 
@@ -137,7 +163,70 @@ public final class EditorDocumentClient {
     /// Reports an edit: the edited range in the new text, the change in
     /// length, and the new text.
     public func edit(editedRange: NSRange, changeInLength: Int, text: String) {
-        edits?.yield(Edit(range: editedRange, changeInLength: changeInLength, text: text))
+        edits?.yield(.edit(range: editedRange, changeInLength: changeInLength, text: text))
+    }
+
+    // MARK: Requests
+
+    /// Completions at a UTF-16 insertion point of `text`, the editor's
+    /// current text, in the server's order; empty when the server offers
+    /// none or `text` isn't the text the server has after the edits
+    /// reported so far.
+    ///
+    /// Its signature fits `CodeCompletionProvider`.
+    public func completions(text: String, insertionPoint: Int, trigger: CodeCompletionTrigger) async -> [CodeCompletion] {
+        guard providesCompletions, await recordEdits(),
+              let list = try? await LanguageFeatures.completions(
+                  uri, at: insertionPoint, in: text,
+                  context: EditorTranslation.completionContext(trigger),
+                  connection: connection, synchronizer: synchronizer
+              ) else { return [] }
+        return EditorTranslation.completions(list, in: text, insertionPoint: insertionPoint)
+    }
+
+    /// Hover information at a UTF-16 offset of `text`, the editor's current
+    /// text, or `nil`.
+    ///
+    /// Its signature fits `CodeHoverProvider`.
+    public func hover(text: String, offset: Int) async -> CodeHover? {
+        guard providesHover, await recordEdits(),
+              let response = try? await LanguageFeatures.hover(
+                  uri, at: offset, in: text, connection: connection, synchronizer: synchronizer
+              ) else { return nil }
+        return EditorTranslation.hover(response, in: text)
+    }
+
+    /// The definitions of the symbol at a UTF-16 offset of `text`, the
+    /// editor's current text; often in another document.
+    public func definitions(text: String, offset: Int) async -> [DocumentLocation] {
+        guard providesDefinitions, await recordEdits(),
+              let locations = try? await LanguageFeatures.definitions(
+                  uri, at: offset, in: text, connection: connection, synchronizer: synchronizer
+              ) else { return [] }
+        return locations
+    }
+
+    /// The references to the symbol at a UTF-16 offset of `text`, the
+    /// editor's current text, including its declaration.
+    public func references(text: String, offset: Int) async -> [DocumentLocation] {
+        guard providesReferences, await recordEdits(),
+              let locations = try? await LanguageFeatures.references(
+                  uri, at: offset, in: text, connection: connection, synchronizer: synchronizer
+              ) else { return [] }
+        return locations
+    }
+
+    /// Waits until the edits reported so far are recorded; `false` if the
+    /// document isn't open.
+    private func recordEdits() async -> Bool {
+        guard isOpen, let edits else { return false }
+        nextBarrier += 1
+        let id = nextBarrier
+        await withCheckedContinuation { continuation in
+            barriers[id] = continuation
+            if case .terminated = edits.yield(.barrier(id)) { barriers.removeValue(forKey: id)?.resume() }
+        }
+        return isOpen
     }
 
     /// Requests semantic tokens now, for example after the theme changed.
@@ -188,6 +277,10 @@ public final class EditorDocumentClient {
         edits = nil
         for task in tasks { task.cancel() }
         tasks = []
+        // Requests waiting for edits to be recorded give up.
+        let waiting = barriers.values
+        barriers = [:]
+        for continuation in waiting { continuation.resume() }
         await tokens?.forget(uri)
         try await synchronizer.close(uri)
     }

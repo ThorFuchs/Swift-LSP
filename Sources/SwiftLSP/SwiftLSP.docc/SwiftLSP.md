@@ -130,12 +130,35 @@ if DocumentOutline.isSupported(by: result.capabilities),
         print(String(repeating: "  ", count: depth) + item.name, item.selectionRange)
     }
 }
-``` `sourcekit-lsp` reports tokens for
-references, not for declarations and keywords, so keep Swift-Highlight's
-syntactic colors underneath.
+```
 
-> Important: SwiftLSP is early. The editor overlay and remote transports
-> follow the plan in the repository's first issue.
+`sourcekit-lsp` reports tokens for references, not for declarations and
+keywords, so keep Swift-Highlight's syntactic colors underneath.
+
+## Completion, hover and definitions
+
+``LanguageFeatures`` asks about a UTF-16 offset in a document's text: it
+flushes pending edits, checks that the server has the text the offset refers
+to, and sends `textDocument/completion`, `hover`, `definition` or
+`references`. Definitions and references come back as
+``DocumentLocation``s, whose ranges become UTF-16 ranges once the target's
+text is known; `markdown(_:)` turns hover contents into Markdown.
+
+```swift
+if let hover = try await LanguageFeatures.hover(
+    uri, at: offset, in: edited, connection: connection, synchronizer: documents
+) {
+    print(LanguageFeatures.markdown(hover.contents))
+}
+for location in try await LanguageFeatures.definitions(
+    uri, at: offset, in: edited, connection: connection, synchronizer: documents
+) ?? [] {
+    print(location.uri, location.selectionRange)
+}
+```
+
+> Important: SwiftLSP is early. Remote transports and refactoring follow the
+> plan in the repository's first issue.
 
 ## Topics
 
@@ -171,6 +194,11 @@ syntactic colors underneath.
 
 - ``DocumentOutline``
 - ``OutlineItem``
+
+### Completion, hover and definitions
+
+- ``LanguageFeatures``
+- ``DocumentLocation``
 
 ### Encoding
 

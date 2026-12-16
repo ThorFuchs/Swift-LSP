@@ -10,7 +10,10 @@ public import SwiftLSP
 ///
 /// The session opens the document, sends each edit as an incremental change,
 /// shows the server's semantic tokens over the syntax colors and its
-/// diagnostics as underlines, gutter marks and inline messages, and offers the
+/// diagnostics as underlines, gutter marks and inline messages. It also
+/// offers the server's completions, shows its hover information, goes to
+/// definitions on Command-click or `goToDefinition(_:)` (targets in the
+/// same document are selected, others go to ``onDefinition``) and offers the
 /// server's quick fixes on ⌘. when it has code actions. Results that
 /// refer to an older text than the editor shows are dropped; the editor
 /// moves what it already shows with edits until fresh results arrive. For
@@ -39,6 +42,11 @@ public final class EditorLanguageSession {
     public let client: EditorDocumentClient
     private weak var textView: CodeTextView?
     private var observation: CodeEditObservation?
+
+    /// Receives the definitions found for Command-click or
+    /// `goToDefinition(_:)` when none is in this document, for example to
+    /// open the target's file. Unset, they are ignored.
+    public var onDefinition: ([DocumentLocation]) -> Void = { _ in }
 
     /// The document.
     public var uri: DocumentURI { client.uri }
@@ -99,12 +107,52 @@ public final class EditorLanguageSession {
             guard let self, let text = self.textView?.string else { return }
             self.client.edit(editedRange: range, changeInLength: delta, text: text)
         }
+        let client = client
+        if client.providesCompletions {
+            textView.completionTriggerCharacters = client.completionTriggerCharacters
+            textView.completionProvider = { text, point, trigger in
+                await client.completions(text: text, insertionPoint: point, trigger: trigger)
+            }
+        }
+        if client.providesHover {
+            textView.hoverProvider = { text, offset in await client.hover(text: text, offset: offset) }
+        }
+        if client.providesDefinitions {
+            textView.definitionAction = { [weak self] text, offset in
+                Task { @MainActor in
+                    guard let self else { return }
+                    self.show(await client.definitions(text: text, offset: offset), from: text)
+                }
+            }
+        }
+    }
+
+    /// Selects a definition in this document, or passes the definitions to
+    /// ``onDefinition``.
+    private func show(_ locations: [DocumentLocation], from text: String) {
+        guard !locations.isEmpty else { return }
+        if let local = locations.first(where: { $0.isIn(uri) }), let textView, textView.string == text {
+            let range = local.range(in: text)
+            #if os(macOS)
+            textView.setSelectedRange(range)
+            #else
+            textView.selectedRange = range
+            #endif
+            textView.scrollRangeToVisible(range)
+        } else {
+            onDefinition(locations)
+        }
     }
 
     /// Stops following the editor and closes the document on the server.
     public func stop() async throws {
         observation?.cancel()
         observation = nil
+        if let textView {
+            textView.completionProvider = nil
+            textView.hoverProvider = nil
+            textView.definitionAction = nil
+        }
         try await client.close()
     }
 
