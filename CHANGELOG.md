@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.4.0
+
+See the [0.4.0 release notes](Documentation/RELEASE-NOTES-0.4.0.md).
+
 - **Completion, hover and go to definition.** `LanguageFeatures` flushes
   pending edits and, when the server has the text an offset refers to, sends
   `textDocument/completion`, `hover`, `definition` and `references`.
