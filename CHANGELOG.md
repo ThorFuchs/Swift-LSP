@@ -1,6 +1,20 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
+
+See the [0.5.0 release notes](Documentation/RELEASE-NOTES-0.5.0.md).
+
+- **Quick fixes.** `EditorDocumentClient.fixes(for:in:)` (and
+  `EditorLanguageModel.fixes(for:in:)`) asks `textDocument/codeAction` for
+  quick fixes of published diagnostics and returns Swift-Highlight `CodeFix`es
+  for the editor's `codeFixes(provider:)`; `providesFixes` tells whether the
+  server has code actions. `EditorTranslation.codeFixes(_:uri:in:)` converts
+  code actions whose edits only touch the document (`changes` or
+  `documentChanges`) to UTF-16 edits; the first fix is the preferred one.
+  `ClientCapabilities.swiftLSP` announces quick-fix code action literals, and
+  `EditorLanguageSession` sets the text view's `fixProvider` when the server
+  has code actions.
+  Requires Swift-Highlight 1.10.0 (was 1.9.0).
 
 ## 0.4.0
 

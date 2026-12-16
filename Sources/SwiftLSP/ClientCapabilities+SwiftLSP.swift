@@ -5,8 +5,8 @@ extension ClientCapabilities {
     /// document sync, semantic tokens (full, delta and range, relative
     /// format) with every standard type and modifier, published
     /// diagnostics, hierarchical document symbols for outlines, completion
-    /// with snippets and context, Markdown hover, and definitions as
-    /// location links.
+    /// with snippets and context, Markdown hover, definitions as location
+    /// links, and quick-fix code actions with edits.
     public static var swiftLSP: ClientCapabilities {
         ClientCapabilities(
             textDocument: TextDocumentClientCapabilities(
@@ -26,6 +26,7 @@ extension ClientCapabilities {
                 definition: .init(linkSupport: true),
                 references: .init(),
                 documentSymbol: .init(hierarchicalDocumentSymbolSupport: true),
+                codeAction: .init(codeActionLiteralSupport: .init(codeActionKind: .init(valueSet: [.quickFix]))),
                 publishDiagnostics: .init(),
                 semanticTokens: .init(
                     requests: .init(range: .bool(true), full: .value(.init(delta: true))),

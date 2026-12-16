@@ -83,6 +83,16 @@ public final class EditorLanguageModel {
         client.edit(editedRange: editedRange, changeInLength: changeInLength, text: text)
     }
 
+    /// The server's fixes for diagnostics of the editor's text, for the
+    /// editor's `codeFixes(provider:)`:
+    ///
+    /// ```swift
+    /// .codeFixes { text, diagnostics in await model.fixes(for: diagnostics, in: text) }
+    /// ```
+    public func fixes(for diagnostics: [CodeDiagnostic], in text: String) async -> [CodeFix] {
+        await client.fixes(for: diagnostics, in: text)
+    }
+
     /// Completions at a UTF-16 insertion point of the editor's text; see
     /// ``EditorDocumentClient/completions(text:insertionPoint:trigger:)``.
     public func completions(text: String, insertionPoint: Int, trigger: CodeCompletionTrigger) async -> [CodeCompletion] {

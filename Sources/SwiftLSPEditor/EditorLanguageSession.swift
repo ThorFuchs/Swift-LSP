@@ -11,9 +11,10 @@ public import SwiftLSP
 /// The session opens the document, sends each edit as an incremental change,
 /// shows the server's semantic tokens over the syntax colors and its
 /// diagnostics as underlines, gutter marks and inline messages. It also
-/// offers the server's completions, shows its hover information and goes to
-/// definitions on Command-click or `goToDefinition(_:)`: targets in the
-/// same document are selected, others go to ``onDefinition``. Results that
+/// offers the server's completions, shows its hover information, goes to
+/// definitions on Command-click or `goToDefinition(_:)` (targets in the
+/// same document are selected, others go to ``onDefinition``) and offers the
+/// server's quick fixes on ⌘. when it has code actions. Results that
 /// refer to an older text than the editor shows are dropped; the editor
 /// moves what it already shows with edits until fresh results arrive. For
 /// SwiftUI's `CodeEditor`, use ``EditorLanguageModel``.
@@ -90,6 +91,11 @@ public final class EditorLanguageSession {
         client.currentText = { [weak textView] in textView?.string }
         client.onSemanticHighlights = { [weak textView] in textView?.semanticHighlights = $0 }
         client.onDiagnostics = { [weak textView] in textView?.diagnostics = $0 }
+        // Quick fixes on ⌘. and, on macOS, in the context menu.
+        if client.providesFixes {
+            let client = client
+            textView.fixProvider = { text, diagnostics in await client.fixes(for: diagnostics, in: text) }
+        }
     }
 
     /// Opens the document on the server and starts following edits and

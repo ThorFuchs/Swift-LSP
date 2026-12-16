@@ -53,7 +53,9 @@ selects them, others go to its `onDefinition`. In SwiftUI,
 `EditorLanguageModel` feeds `CodeEditor`'s `codeSemanticHighlights(_:)` and
 `codeDiagnostics(_:)`, its `completions`, `hover` and `definitions` fit
 `codeCompletions`, `codeHover` and `codeDefinition`, and its `outline` lists
-the document's symbols or headings for an outline sidebar.
+the document's symbols or headings for an outline sidebar. `fixes(for:in:)`
+returns the server's quick fixes (`textDocument/codeAction`) for the editor's
+`codeFixes(provider:)`.
 
 For editors, `DocumentSynchronizer` sends a text view's edits as coalesced
 incremental changes, `SemanticTokensClient` returns semantic tokens as UTF-16
@@ -101,7 +103,7 @@ processes; a remote transport is planned for both.
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/ThorFuchs/Swift-LSP.git", from: "0.4.0")
+    .package(url: "https://github.com/ThorFuchs/Swift-LSP.git", from: "0.5.0")
 ],
 targets: [
     .target(name: "YourTarget", dependencies: [
@@ -112,8 +114,8 @@ targets: [
 ]
 ```
 
-Before 1.0.0, a minor version may change API; `from: "0.4.0"` stays below
-0.5.0.
+Before 1.0.0, a minor version may change API; `from: "0.5.0"` stays below
+0.6.0.
 
 ## Requirements
 
@@ -121,7 +123,7 @@ Swift tools 6.4 and Swift 6 language mode; macOS 15, iOS 18 and Linux, like
 the other packages of this ecosystem.
 
 All dependencies use version requirements, so Swift-LSP can be used by
-version: Swift-JSON 1.12 or later, Swift-Highlight 1.9.0 or later (only for
+version: Swift-JSON 1.12 or later, Swift-Highlight 1.10.0 or later (only for
 `SwiftLSPEditor`), and `swift-tools-protocols` 0.0.10 up to, but not
 including, 0.1.0. Its 0.0.x releases may change API, so that requirement
 stays below 0.1.0, and CI builds against the newest matching release.

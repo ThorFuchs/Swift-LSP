@@ -86,6 +86,53 @@ public enum EditorTranslation {
         }
     }
 
+    // MARK: Fixes
+
+    /// Editor fixes for a `textDocument/codeAction` response about `uri`,
+    /// whose text is `text`.
+    ///
+    /// Only code actions whose edit changes nothing but this document
+    /// become fixes; commands, file operations and edits to other documents
+    /// are skipped, since the editor can't apply them as one change. LSP
+    /// has no `isPreferred` in this model, so the first fix is the preferred
+    /// one, as servers list the fix most likely meant first.
+    public static func codeFixes(_ response: CodeActionRequestResponse?, uri: DocumentURI, in text: String) -> [CodeFix] {
+        guard case .codeActions(let actions)? = response else { return [] }
+        let lines = TextLineIndex(text)
+        var fixes: [CodeFix] = []
+        for action in actions {
+            guard action.command == nil, let edit = action.edit, let edits = textEdits(edit, for: uri), !edits.isEmpty else { continue }
+            let fix = CodeFix(
+                title: action.title,
+                isPreferred: fixes.isEmpty,
+                edits: edits.map { CodeFix.Edit(range: lines.range(of: $0.range), text: $0.newText) }
+            )
+            if fix.isValid(forLength: lines.utf16Length) { fixes.append(fix) }
+        }
+        return fixes
+    }
+
+    /// The text edits of a workspace edit, if all of them are to `uri`.
+    private static func textEdits(_ edit: WorkspaceEdit, for uri: DocumentURI) -> [TextEdit]? {
+        var edits: [TextEdit] = []
+        if let changes = edit.changes {
+            for (target, list) in changes {
+                guard target == uri else { return nil }
+                edits += list
+            }
+        }
+        for change in edit.documentChanges ?? [] {
+            guard case .textDocumentEdit(let document) = change, document.textDocument.uri == uri else { return nil }
+            for item in document.edits {
+                switch item {
+                case .textEdit(let edit): edits.append(edit)
+                case .annotatedTextEdit(let edit): edits.append(TextEdit(range: edit.range, newText: edit.newText))
+                }
+            }
+        }
+        return edits
+    }
+
     // MARK: Completion
 
     /// The editor kind of an LSP completion kind, or `nil` for kinds the
