@@ -85,4 +85,110 @@ public enum EditorTranslation {
             )
         }
     }
+
+    // MARK: Completion
+
+    /// The editor kind of an LSP completion kind, or `nil` for kinds the
+    /// editor has no symbol for, such as units.
+    public static func kind(_ kind: CompletionItemKind) -> CodeCompletion.Kind? {
+        switch kind {
+        case .text: .text
+        case .method: .method
+        case .function, .constructor: .function
+        case .field, .property: .property
+        case .variable: .variable
+        case .class, .interface, .enum, .struct, .typeParameter: .type
+        case .module, .folder: .module
+        case .value, .enumMember, .constant: .constant
+        case .keyword: .keyword
+        case .snippet: .snippet
+        case .color: .color
+        case .file: .file
+        case .reference: .reference
+        case .operator, .event: .symbol
+        default: nil
+        }
+    }
+
+    /// The editor trigger as an LSP completion context.
+    public static func completionContext(_ trigger: CodeCompletionTrigger) -> CompletionContext {
+        switch trigger {
+        case .invoked: CompletionContext(triggerKind: .invoked)
+        case .typing: CompletionContext(triggerKind: .invoked)
+        case .character(let character): CompletionContext(triggerKind: .triggerCharacter, triggerCharacter: String(character))
+        }
+    }
+
+    /// Editor completions for a `textDocument/completion` response at a
+    /// UTF-16 insertion point of `text`, in the server's order (`sortText`,
+    /// then the order it sent).
+    ///
+    /// Each candidate replaces its text edit's range, or else the list's
+    /// default edit range, or else the word before the insertion point; a
+    /// range that doesn't end at the insertion point is cut or stretched to
+    /// end there, as the editor extends it while typing. Deprecated items
+    /// come last. Additional text edits and commands are not applied.
+    public static func completions(_ list: CompletionList, in text: String, insertionPoint: Int) -> [CodeCompletion] {
+        let lines = TextLineIndex(text)
+        let insertionPoint = min(max(0, insertionPoint), lines.utf16Length)
+        let wordStart = wordStart(before: insertionPoint, in: text)
+        var defaultRange: NSRange?
+        if case .range(let range)? = list.itemDefaults?.editRange { defaultRange = lines.range(of: range) }
+
+        let ordered = list.items.enumerated().sorted { a, b in
+            let (x, y) = (a.element, b.element)
+            if (x.deprecated ?? false) != (y.deprecated ?? false) { return y.deprecated ?? false }
+            let (p, q) = (x.sortText ?? x.label, y.sortText ?? y.label)
+            return p == q ? a.offset < b.offset : p < q
+        }
+        return ordered.map { _, item in
+            var range: NSRange
+            var insertText = item.insertText ?? item.textEditText ?? item.label
+            switch item.textEdit {
+            case .textEdit(let edit)?:
+                range = lines.range(of: edit.range)
+                insertText = edit.newText
+            case .insertReplaceEdit(let edit)?:
+                range = lines.range(of: edit.insert)
+                insertText = edit.newText
+            case nil:
+                range = defaultRange ?? NSRange(location: wordStart, length: insertionPoint - wordStart)
+            }
+            if range.location > insertionPoint { range = NSRange(location: insertionPoint, length: 0) }
+            range.length = insertionPoint - range.location
+            let format = item.insertTextFormat ?? list.itemDefaults?.insertTextFormat
+            var detail = item.detail ?? item.labelDetails?.description
+            if detail?.isEmpty == true { detail = nil }
+            return CodeCompletion(
+                label: item.label,
+                detail: detail,
+                kind: kind(item.kind),
+                range: range,
+                insertText: insertText,
+                isSnippet: format == .snippet,
+                filterText: item.filterText
+            )
+        }
+    }
+
+    /// The start of the identifier that ends at `offset`.
+    static func wordStart(before offset: Int, in text: String) -> Int {
+        let units = Array(text.utf16.prefix(offset))
+        var start = units.count
+        while start > 0, let scalar = Unicode.Scalar(units[start - 1]),
+              scalar.properties.isAlphabetic || scalar.properties.numericType != nil || scalar == "_" {
+            start -= 1
+        }
+        return start
+    }
+
+    // MARK: Hover
+
+    /// Editor hover information for a `textDocument/hover` response about
+    /// `text`.
+    public static func hover(_ response: HoverResponse, in text: String) -> CodeHover? {
+        let markdown = LanguageFeatures.markdown(response.contents).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !markdown.isEmpty else { return nil }
+        return CodeHover(markdown: markdown, range: response.range.map { TextLineIndex(text).range(of: $0) })
+    }
 }

@@ -69,6 +69,52 @@ struct EditorDocumentClientTests {
         try await client.close()
         try await server.stop()
     }
+
+    @Test func clientAnswersCompletionHoverAndDefinition() async throws {
+        let server = try await EditorServer.start()
+        defer { server.cleanUp() }
+        let source = "struct Counter {\n    /// How many.\n    var value = 0\n}\nlet counter = Counter()\n"
+        let file = try server.write("Features.swift", source)
+        let model = EditorLanguageModel(
+            uri: DocumentURI(file), language: .swift, text: source,
+            connection: server.connection, capabilities: server.capabilities, diagnostics: server.diagnostics
+        )
+        try await model.start()
+        #expect(model.client.providesCompletions)
+        #expect(model.client.completionTriggerCharacters.contains("."))
+        #expect(model.client.providesHover)
+        #expect(model.client.providesDefinitions)
+
+        // Type "counter.va" at the end, reported like onCodeEdit does.
+        let typed = "counter.va"
+        let edited = source + typed
+        model.edit(
+            editedRange: NSRange(location: (source as NSString).length, length: typed.utf16.count),
+            changeInLength: typed.utf16.count,
+            text: edited
+        )
+        let end = (edited as NSString).length
+        let completions = await model.completions(text: edited, insertionPoint: end, trigger: .invoked)
+        let value = try #require(completions.first { $0.label.hasPrefix("value") })
+        #expect(value.range == NSRange(location: end - 2, length: 2))
+        #expect(value.kind == .property)
+
+        // A text the server doesn't have gets nothing.
+        #expect(await model.completions(text: "other", insertionPoint: 0, trigger: .invoked).isEmpty)
+
+        let reference = (edited as NSString).range(of: "Counter()").location + 2
+        let hover = try #require(await model.hover(text: edited, offset: reference))
+        #expect(hover.markdown.contains("Counter"))
+
+        let definitions = await model.definitions(text: edited, offset: reference)
+        let definition = try #require(definitions.first)
+        #expect(definition.isIn(DocumentURI(file)))
+        #expect((edited as NSString).substring(with: definition.range(in: edited)) == "Counter")
+
+        try await model.stop()
+        #expect(await model.hover(text: edited, offset: reference) == nil)
+        try await server.stop()
+    }
 }
 
 /// Polls until `condition` holds, letting main-actor tasks run.

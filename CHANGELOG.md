@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+## 0.4.0
+
+See the [0.4.0 release notes](Documentation/RELEASE-NOTES-0.4.0.md).
+
+- **Completion, hover and go to definition.** `LanguageFeatures` flushes
+  pending edits and, when the server has the text an offset refers to, sends
+  `textDocument/completion`, `hover`, `definition` and `references`.
+  Definitions and references come back as `DocumentLocation`s (from
+  `Location`s or `LocationLink`s); `range(in:)` covers the whole name when a
+  server points to its start with an empty range, as sourcekit-lsp does.
+  `isIn(_:)` matches documents through symbolic links, since servers report
+  real paths (`/private/var/…` on macOS).
+  `ClientCapabilities.swiftLSP` announces snippets, completion context,
+  Markdown hover and location links.
+- `EditorDocumentClient` and `EditorLanguageModel` answer
+  `completions(text:insertionPoint:trigger:)`, `hover(text:offset:)`,
+  `definitions(text:offset:)` and `references(text:offset:)`, which fit
+  `CodeEditor`'s `codeCompletions`, `codeHover` and `codeDefinition`; requests
+  wait until the edits reported before them reach the server.
+  `completionTriggerCharacters` and `provides…` say what the server offers.
+- `EditorTranslation` converts completion lists (text edits, default edit
+  ranges, snippets, kinds, the server's order, deprecated items last) and
+  hover contents into Swift-Highlight's `CodeCompletion` and `CodeHover`.
+- `EditorLanguageSession` installs completion, hover and go to definition in
+  its `CodeTextView`; definitions in the same document are selected, others
+  go to `onDefinition`.
+- `SwiftLSPEditor` requires Swift-Highlight 1.9.0 or later, for the editor's
+  go-to-definition action.
+
 ## 0.3.0
 
 See the [0.3.0 release notes](Documentation/RELEASE-NOTES-0.3.0.md).
