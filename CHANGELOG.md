@@ -9,7 +9,9 @@
   server has code actions. `EditorTranslation.codeFixes(_:uri:in:)` converts
   code actions whose edits only touch the document (`changes` or
   `documentChanges`) to UTF-16 edits; the first fix is the preferred one.
-  `ClientCapabilities.swiftLSP` announces quick-fix code action literals.
+  `ClientCapabilities.swiftLSP` announces quick-fix code action literals, and
+  `EditorLanguageSession` sets the text view's `fixProvider` when the server
+  has code actions.
   Requires Swift-Highlight 1.10.0.
 
 ## 0.3.0
