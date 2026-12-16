@@ -48,7 +48,8 @@ edits incrementally and shows semantic tokens over the syntax colors and
 diagnostics as underlines, gutter marks and inline messages. In SwiftUI,
 `EditorLanguageModel` feeds `CodeEditor`'s `codeSemanticHighlights(_:)` and
 `codeDiagnostics(_:)`, and its `outline` lists the document's symbols or
-headings for an outline sidebar.
+headings for an outline sidebar. `fixes(for:in:)` returns the server's quick
+fixes (`textDocument/codeAction`) for the editor's `codeFixes(provider:)`.
 
 For editors, `DocumentSynchronizer` sends a text view's edits as coalesced
 incremental changes, `SemanticTokensClient` returns semantic tokens as UTF-16

@@ -76,6 +76,16 @@ public final class EditorLanguageModel {
         client.edit(editedRange: editedRange, changeInLength: changeInLength, text: text)
     }
 
+    /// The server's fixes for diagnostics of the editor's text, for the
+    /// editor's `codeFixes(provider:)`:
+    ///
+    /// ```swift
+    /// .codeFixes { text, diagnostics in await model.fixes(for: diagnostics, in: text) }
+    /// ```
+    public func fixes(for diagnostics: [CodeDiagnostic], in text: String) async -> [CodeFix] {
+        await client.fixes(for: diagnostics, in: text)
+    }
+
     /// Closes the document on the server.
     public func stop() async throws {
         try await client.close()

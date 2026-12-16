@@ -42,6 +42,8 @@ public final class EditorDocumentClient {
     public var onOutline: ([OutlineItem]) -> Void = { _ in }
     /// Whether the server provides an outline.
     public let providesOutline: Bool
+    /// Whether the server provides fixes (`textDocument/codeAction`).
+    public let providesFixes: Bool
 
     private let language: Language
     private let synchronizer: DocumentSynchronizer
@@ -91,6 +93,11 @@ public final class EditorDocumentClient {
         self.synchronizer = synchronizer
         self.connection = connection
         providesOutline = DocumentOutline.isSupported(by: capabilities)
+        providesFixes = switch capabilities.codeActionProvider {
+        case .bool(let value)?: value
+        case .value?: true
+        case nil: false
+        }
         tokens = capabilities.semanticTokensProvider.map {
             SemanticTokensClient(connection: connection, synchronizer: synchronizer, options: $0)
         }
@@ -141,6 +148,36 @@ public final class EditorDocumentClient {
     /// Requests the outline now.
     public func refreshOutline() {
         scheduleOutline(after: .zero)
+    }
+
+    /// The server's fixes for diagnostics this client delivered, for
+    /// Swift-Highlight's `codeFixes(provider:)` or `fixProvider`.
+    ///
+    /// Asks `textDocument/codeAction` for quick fixes of the published
+    /// diagnostics that match `diagnostics` (same range and message) and
+    /// translates them with ``EditorTranslation/codeFixes(_:uri:in:)``.
+    /// Returns none when the server has no code actions, when `text` isn't
+    /// the text the server has, or when the text changed while waiting.
+    public func fixes(for diagnostics: [CodeDiagnostic], in text: String) async -> [CodeFix] {
+        guard providesFixes, isOpen, !diagnostics.isEmpty,
+              let snapshot = try? await synchronizer.flush(uri), snapshot.text == text,
+              let entry = await diagnosticsStore.entry(for: uri) else { return [] }
+        let lines = TextLineIndex(text)
+        let matching = entry.diagnostics.filter { published in
+            let range = published.range(in: lines)
+            return diagnostics.contains { $0.range == range && $0.message == published.message }
+        }
+        guard let first = matching.first else { return [] }
+        let range = matching.dropFirst().reduce(first.range) { range, diagnostic in
+            min(range.lowerBound, diagnostic.range.lowerBound)..<max(range.upperBound, diagnostic.range.upperBound)
+        }
+        let response = try? await connection.send(CodeActionRequest(
+            range: range,
+            context: CodeActionContext(diagnostics: matching, only: [.quickFix], triggerKind: .invoked),
+            textDocument: TextDocumentIdentifier(uri)
+        ))
+        guard currentText() == text else { return [] }
+        return EditorTranslation.codeFixes(response, uri: uri, in: text)
     }
 
     /// Stops delivering results and closes the document on the server.
