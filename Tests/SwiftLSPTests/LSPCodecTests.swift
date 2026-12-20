@@ -26,6 +26,16 @@ struct LSPCodecTests {
         #expect(text == #"{"character":7,"line":3}"#)
     }
 
+    @Test func integersAreWrittenWithoutExponents() throws {
+        // Swift-JSON's shortest spelling would write 10 as 1e1, which clients
+        // reading unsigned integers (Rust's serde) reject.
+        let position = Position(line: 10, utf16index: 200)
+        try roundTrip(position)
+        #expect(String(decoding: try codec.encode(position), as: UTF8.self) == #"{"character":200,"line":10}"#)
+        let tokens = DocumentSemanticTokensResponse(data: [10, 100, 1_000, 20_000, 4_000_000_000])
+        #expect(String(decoding: try codec.encode(tokens), as: UTF8.self) == #"{"data":[10,100,1000,20000,4000000000]}"#)
+    }
+
     @Test func initializeRequestRoundTrips() throws {
         let capabilities = ClientCapabilities(general: GeneralClientCapabilities(positionEncodings: [.utf16]))
         let request = InitializeRequest(
