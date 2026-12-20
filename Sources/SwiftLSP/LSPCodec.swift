@@ -29,7 +29,7 @@ public struct LSPCodec: Sendable {
     /// - Returns: UTF-8 JSON.
     /// - Throws: A Swift-JSON encoding error.
     public func encode<T: Encodable>(_ value: T) throws -> Data {
-        try JSONWriter(options: .init(indentation: nil, keyOrder: .scalar)).encode(value)
+        try JSONWriter(options: JSONRPC.writingOptions(keyOrder: .scalar)).encode(value)
     }
 
     /// Decodes a value from strict UTF-8 JSON.

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.1
+
+See the [0.5.1 release notes](Documentation/RELEASE-NOTES-0.5.1.md).
+
+### Fixed
+
+- Integers are written as integers. Swift-JSON's shortest spelling turned
+  10 into `1e1` and 200 into `2e2` in every message, client and server side,
+  such as a position on line 10. Clients that read the protocol's unsigned
+  integers strictly, among them editors built on Rust's serde (Helix, Zed),
+  rejected those messages. `LSPCodec` and the JSON-RPC writer now use
+  Swift-JSON's plain integer spelling.
+- A server answers a request whose response it can't encode with an
+  `internalError` response instead of dropping it, so the client no longer
+  waits for it forever.
+
 ## 0.5.0
 
 See the [0.5.0 release notes](Documentation/RELEASE-NOTES-0.5.0.md).

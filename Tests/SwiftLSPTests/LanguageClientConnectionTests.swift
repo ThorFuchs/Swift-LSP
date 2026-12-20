@@ -141,4 +141,37 @@ private final class WordServer: LanguageServerHandler {
         try? toServer.fileHandleForWriting.close()
         try? toClient.fileHandleForWriting.close()
     }
+
+    /// Sends framed messages to a server and returns the bodies it writes back.
+    private func exchange(_ messages: [String], expecting count: Int) async throws -> [String] {
+        let (clientEnd, serverEnd) = InMemoryTransport.pair()
+        let server = LanguageClientConnection(transport: serverEnd, handler: WordServer())
+        let run = Task { try await server.run() }
+        let incoming = try await clientEnd.open()
+        for message in messages {
+            try await clientEnd.send(MessageFramer.frame(Data(message.utf8)))
+        }
+        var framer = MessageFramer()
+        var bodies: [String] = []
+        for try await chunk in incoming {
+            bodies += try framer.append(chunk).map { String(decoding: $0, as: UTF8.self) }
+            if bodies.count >= count { break }
+        }
+        await clientEnd.close()
+        _ = try? await run.value
+        return bodies
+    }
+
+    @Test func serverMessagesSpellIntegersPlainly() async throws {
+        let text = String(repeating: "word ", count: 100)
+        let bodies = try await exchange([
+            #"{"jsonrpc":"2.0","id":10,"method":"initialize","params":{"capabilities":{}}}"#,
+            #"{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file:///a.txt","languageId":"plaintext","version":20,"text":"\#(text)"}}}"#,
+            #"{"jsonrpc":"2.0","id":100,"method":"textDocument/hover","params":{"textDocument":{"uri":"file:///a.txt"},"position":{"line":0,"character":0}}}"#,
+        ], expecting: 3)
+        #expect(bodies.count == 3)
+        #expect(bodies[0].contains(#""id":10"#))
+        #expect(bodies.contains { $0.contains(#""id":100"#) && $0.contains("100 words") })
+        for body in bodies { #expect(!body.contains(/[0-9]e[0-9]/), "\(body)") }
+    }
 }

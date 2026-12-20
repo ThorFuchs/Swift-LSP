@@ -82,7 +82,21 @@ enum JSONRPC {
 
     static func write(_ members: [(String, JSON)]) throws -> Data {
         let object = try JSONObject(members: members.map { JSONMember($0.0, value: $0.1) })
-        return try JSONWriter(options: .init(indentation: nil, keyOrder: .insertion)).write(.object(object))
+        return try JSONWriter(options: writingOptions(keyOrder: .insertion)).write(.object(object))
+    }
+
+    /// Compact output with integers spelled as integers.
+    ///
+    /// Swift-JSON writes constructed numbers in their shortest form, which
+    /// turns 10 into `1e1`. The protocol's integers (`line`, `character`,
+    /// semantic token data) must stay plain: clients that read them as
+    /// unsigned integers, such as those built on Rust's serde, reject `1e1`.
+    /// Plain integers need the preserved number style, which also keeps the
+    /// spelling of numbers that came in parsed, such as `LSPAny` values.
+    static func writingOptions(keyOrder: JSONWritingOptions.KeyOrder) -> JSONWritingOptions {
+        var options = JSONWritingOptions(indentation: nil, keyOrder: keyOrder, numberStyle: .preserved)
+        options.writesPlainConstructedIntegers = true
+        return options
     }
 
     static func decodeResult<Response: ResponseType>(_ type: Response.Type, from json: JSON) throws -> any ResponseType {

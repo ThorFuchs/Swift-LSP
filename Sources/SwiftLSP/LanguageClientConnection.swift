@@ -230,7 +230,16 @@ public actor LanguageClientConnection {
                 if method == ShutdownRequest.method { state = .shutDown }
             }
         }
-        guard let body = try? JSONRPC.encodeResponse(result, id: id) else { return }
+        // A response that can't be encoded still gets an answer, so the
+        // client doesn't wait for it forever.
+        let body: Data
+        do {
+            body = try JSONRPC.encodeResponse(result, id: id)
+        } catch {
+            let failure = ResponseError(code: .internalError, message: "the response could not be encoded: \(error)")
+            guard let fallback = try? JSONRPC.encodeResponse(.failure(failure), id: id) else { return }
+            body = fallback
+        }
         try? await transport.send(MessageFramer.frame(body))
     }
 
