@@ -94,8 +94,15 @@ struct EditorDocumentClientTests {
             text: edited
         )
         let end = (edited as NSString).length
-        let completions = await model.completions(text: edited, insertionPoint: end, trigger: .invoked)
-        let value = try #require(completions.first { $0.label.hasPrefix("value") })
+        // While a busy server is still reading the document, it may answer with an incomplete list of
+        // names that don't match what was typed. An editor asks again then, and so does this test.
+        var found: CodeCompletion?
+        for _ in 0..<20 where found == nil {
+            let completions = await model.completions(text: edited, insertionPoint: end, trigger: .invoked)
+            found = completions.first { $0.label.hasPrefix("value") }
+            if found == nil { try await Task.sleep(for: .milliseconds(250)) }
+        }
+        let value = try #require(found)
         #expect(value.range == NSRange(location: end - 2, length: 2))
         #expect(value.kind == .property)
 
