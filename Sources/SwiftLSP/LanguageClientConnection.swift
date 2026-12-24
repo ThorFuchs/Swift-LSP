@@ -159,7 +159,7 @@ public actor LanguageClientConnection {
     /// Sends a notification to the client, such as `textDocument/publishDiagnostics`.
     public func send<Notification: NotificationType>(_ notification: Notification) async throws {
         guard state != .closed else { throw LSPTransportError.closed }
-        try await transport.send(MessageFramer.frame(try JSONRPC.encodeNotification(notification)))
+        try await transport.send(MessageFramer.frame(try JSONRPC.reportingCancellation { try JSONRPC.encodeNotification(notification) }))
     }
 
     /// Sends a request to the client, such as `workspace/configuration`, and
@@ -168,7 +168,7 @@ public actor LanguageClientConnection {
         guard state != .closed else { throw LSPTransportError.closed }
         let id = RequestID.string("server-\(nextID)")
         nextID += 1
-        let body = try JSONRPC.encodeRequest(request, id: id)
+        let body = try JSONRPC.reportingCancellation { try JSONRPC.encodeRequest(request, id: id) }
         let response = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<any ResponseType, any Error>) in
             pending[id] = Pending(decode: { json in try JSONRPC.decodeResult(Request.Response.self, from: json) },
                                   continuation: continuation)

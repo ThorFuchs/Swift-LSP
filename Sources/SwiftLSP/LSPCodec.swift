@@ -27,9 +27,11 @@ public struct LSPCodec: Sendable {
     /// - Parameter value: The value to encode, typically an LSP request,
     ///   response or notification.
     /// - Returns: UTF-8 JSON.
-    /// - Throws: A Swift-JSON encoding error.
+    /// - Throws: A Swift-JSON encoding error, or `CancellationError` in a cancelled task.
     public func encode<T: Encodable>(_ value: T) throws -> Data {
-        try JSONWriter(options: JSONRPC.writingOptions(keyOrder: .scalar)).encode(value)
+        try JSONRPC.reportingCancellation {
+            try JSONWriter(options: JSONRPC.writingOptions(keyOrder: .scalar)).encode(value)
+        }
     }
 
     /// Decodes a value from strict UTF-8 JSON.
@@ -38,8 +40,8 @@ public struct LSPCodec: Sendable {
     ///   - type: The type to decode.
     ///   - data: UTF-8 JSON.
     /// - Returns: The decoded value.
-    /// - Throws: A Swift-JSON parsing or decoding error.
+    /// - Throws: A Swift-JSON parsing or decoding error, or `CancellationError` in a cancelled task.
     public func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
-        try JSONParser().decode(type, from: data)
+        try JSONRPC.reportingCancellation { try JSONParser().decode(type, from: data) }
     }
 }

@@ -259,11 +259,11 @@ public actor LanguageServerConnection {
     // MARK: Encoding
 
     private func encodeRequest<Request: RequestType>(_ request: Request, id: RequestID) throws -> Data {
-        try JSONRPC.encodeRequest(request, id: id)
+        try JSONRPC.reportingCancellation { try JSONRPC.encodeRequest(request, id: id) }
     }
 
     private func encodeNotification<Notification: NotificationType>(_ notification: Notification) throws -> Data {
-        try JSONRPC.encodeNotification(notification)
+        try JSONRPC.reportingCancellation { try JSONRPC.encodeNotification(notification) }
     }
 
     private func encodeResponse(_ result: LSPResult<any ResponseType>, id: RequestID) throws -> Data {

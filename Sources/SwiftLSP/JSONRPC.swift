@@ -14,6 +14,17 @@ enum JSONRPC {
 
     static let emptyObject = JSON.object(try! JSONObject())
 
+    /// Runs JSON work and throws `CancellationError` if it stopped because the task was cancelled.
+    ///
+    /// Swift-JSON 1 throws that error itself, Swift-JSON 2 throws a `JSONFailure`.
+    static func reportingCancellation<Result>(_ work: () throws -> Result) throws -> Result {
+        do {
+            return try work()
+        } catch where JSONDiagnostic(error).kind == .cancellation {
+            throw CancellationError()
+        }
+    }
+
     /// Parses one message body; nil when it is not a JSON-RPC message.
     static func parse(_ body: Data) -> Incoming? {
         guard let json = try? JSONParser().parse(body), let object = json.objectValue else { return nil }

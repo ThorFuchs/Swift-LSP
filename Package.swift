@@ -10,7 +10,8 @@ let package = Package(
         .library(name: "SwiftLSPEditor", targets: ["SwiftLSPEditor"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/ThorFuchs/Swift-JSON.git", from: "1.12.0"),
+        // No public API names a Swift-JSON type, so an app may use either major version.
+        .package(url: "https://github.com/ThorFuchs/Swift-JSON.git", "1.12.0"..<"3.0.0"),
         // LSP model types from Swift.org. 0.0.x releases may change API, so
         // stay below 0.1.0; CI builds against the newest matching release.
         .package(

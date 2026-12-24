@@ -36,6 +36,17 @@ struct LSPCodecTests {
         #expect(String(decoding: try codec.encode(tokens), as: UTF8.self) == #"{"data":[10,100,1000,20000,4000000000]}"#)
     }
 
+    /// Swift-JSON 1 and 2 report a cancelled task with different errors.
+    @Test func cancelledWorkThrowsCancellationError() async throws {
+        let data = try codec.encode(Position(line: 3, utf16index: 7))
+        let task = Task { [codec] in
+            withUnsafeCurrentTask { $0?.cancel() }
+            #expect(throws: CancellationError.self) { try codec.encode(Position(line: 3, utf16index: 7)) }
+            #expect(throws: CancellationError.self) { try codec.decode(Position.self, from: data) }
+        }
+        await task.value
+    }
+
     @Test func initializeRequestRoundTrips() throws {
         let capabilities = ClientCapabilities(general: GeneralClientCapabilities(positionEncodings: [.utf16]))
         let request = InitializeRequest(
