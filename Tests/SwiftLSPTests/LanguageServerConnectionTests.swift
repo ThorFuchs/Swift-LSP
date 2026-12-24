@@ -182,6 +182,15 @@ struct LanguageServerConnectionTests {
         try await server.send(#"{"jsonrpc":"2.0","id":\#(request.idText!),"result":null}"#)
     }
 
+    @Test func aCancelledTaskSendsNothing() async throws {
+        let (connection, _) = try await connect()
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            _ = try await connection.send(ShutdownRequest())
+        }
+        await #expect(throws: CancellationError.self) { try await task.value }
+    }
+
     @Test func closingFailsPendingRequests() async throws {
         let (connection, server) = try await connect()
         let result = Task { try await connection.send(ShutdownRequest()) }

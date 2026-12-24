@@ -103,7 +103,7 @@ processes; a remote transport is planned for both.
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/ThorFuchs/Swift-LSP.git", from: "0.5.1")
+    .package(url: "https://github.com/ThorFuchs/Swift-LSP.git", from: "0.5.2")
 ],
 targets: [
     .target(name: "YourTarget", dependencies: [
@@ -114,8 +114,8 @@ targets: [
 ]
 ```
 
-Before 1.0.0, a minor version may change API; `from: "0.5.1"` stays below
-0.6.0.
+Before 1.0.0, a minor version may change API. `from: "0.5.2"` accepts every
+version below 1.0.0.
 
 ## Requirements
 
@@ -123,7 +123,7 @@ Swift tools 6.4 and Swift 6 language mode; macOS 15, iOS 18 and Linux, like
 the other packages of this ecosystem.
 
 All dependencies use version requirements, so Swift-LSP can be used by
-version: Swift-JSON 1.12 or later, Swift-Highlight 1.10.0 or later (only for
+version: Swift-JSON 1.12 or later, or 2.x, Swift-Highlight 1.10.0 or later (only for
 `SwiftLSPEditor`), and `swift-tools-protocols` 0.0.10 up to, but not
 including, 0.1.0. Its 0.0.x releases may change API, so that requirement
 stays below 0.1.0, and CI builds against the newest matching release.

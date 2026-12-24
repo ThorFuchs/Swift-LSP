@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.2
+
+See the [0.5.2 release notes](Documentation/RELEASE-NOTES-0.5.2.md).
+
+- Accepts Swift-JSON 2 as well as Swift-JSON 1, from 1.12.0. The newest releases of the platform
+  packages can now be used in one app with Swift-LSP.
+- Encoding, decoding and sending in a cancelled task throw `CancellationError` with both versions of
+  Swift-JSON.
+
 ## 0.5.1
 
 See the [0.5.1 release notes](Documentation/RELEASE-NOTES-0.5.1.md).
