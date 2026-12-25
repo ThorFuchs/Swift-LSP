@@ -62,6 +62,9 @@ public final class EditorDocumentClient {
     private let synchronizer: DocumentSynchronizer
     private let tokens: SemanticTokensClient?
     private let diagnosticsStore: DiagnosticsStore
+    /// The diagnostics last passed to ``onDiagnostics`` and the text they
+    /// describe. The store may already hold newer ones that were dropped.
+    private var delivered: (text: String, diagnostics: [Diagnostic])?
     private var edits: AsyncStream<Step>.Continuation?
     private var tasks: [Task<Void, Never>] = []
     private var tokenGeneration = 0
@@ -242,17 +245,20 @@ public final class EditorDocumentClient {
     /// The server's fixes for diagnostics this client delivered, for
     /// Swift-Highlight's `codeFixes(provider:)` or `fixProvider`.
     ///
-    /// Asks `textDocument/codeAction` for quick fixes of the published
-    /// diagnostics that match `diagnostics` (same range and message) and
-    /// translates them with ``EditorTranslation/codeFixes(_:uri:in:)``.
-    /// Returns none when the server has no code actions, when `text` isn't
-    /// the text the server has, or when the text changed while waiting.
+    /// Asks `textDocument/codeAction` for quick fixes of the diagnostics
+    /// last delivered to ``onDiagnostics`` that match `diagnostics` (same
+    /// range and message) and translates them with
+    /// ``EditorTranslation/codeFixes(_:uri:in:)``. Returns none when the
+    /// server has no code actions, when `text` isn't the text the server
+    /// has, when the delivered diagnostics describe another text, as after
+    /// an edit until the server publishes again, or when the text changed
+    /// while waiting.
     public func fixes(for diagnostics: [CodeDiagnostic], in text: String) async -> [CodeFix] {
         guard providesFixes, isOpen, !diagnostics.isEmpty,
               let snapshot = try? await synchronizer.flush(uri), snapshot.text == text,
-              let entry = await diagnosticsStore.entry(for: uri) else { return [] }
+              let delivered, delivered.text == text else { return [] }
         let lines = TextLineIndex(text)
-        let matching = entry.diagnostics.filter { published in
+        let matching = delivered.diagnostics.filter { published in
             let range = published.range(in: lines)
             return diagnostics.contains { $0.range == range && $0.message == published.message }
         }
@@ -277,6 +283,7 @@ public final class EditorDocumentClient {
         edits = nil
         for task in tasks { task.cancel() }
         tasks = []
+        delivered = nil
         // Requests waiting for edits to be recorded give up.
         let waiting = barriers.values
         barriers = [:]
@@ -330,6 +337,7 @@ public final class EditorDocumentClient {
               let snapshot = try? await synchronizer.flush(uri) else { return }
         if let version = entry.version, version != snapshot.version { return }
         guard currentText() == snapshot.text else { return }
+        delivered = (snapshot.text, entry.diagnostics)
         onDiagnostics(EditorTranslation.codeDiagnostics(entry.diagnostics, in: snapshot.text))
     }
 }

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `EditorDocumentClient.fixes(for:in:)` asks only about diagnostics it delivered for the current text.
+  It read the diagnostics store again, so quick fixes could come from diagnostics the client had
+  rejected, such as those for another document version, or from diagnostics of the text before an
+  edit. After an edit there are no fixes until the server publishes diagnostics for the new text.
+
 ## 0.5.2
 
 See the [0.5.2 release notes](Documentation/RELEASE-NOTES-0.5.2.md).
