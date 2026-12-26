@@ -55,7 +55,9 @@ selects them, others go to its `onDefinition`. In SwiftUI,
 `codeCompletions`, `codeHover` and `codeDefinition`, and its `outline` lists
 the document's symbols or headings for an outline sidebar. `fixes(for:in:)`
 returns the server's quick fixes (`textDocument/codeAction`) for the editor's
-`codeFixes(provider:)`.
+`codeFixes(provider:)`. `renameTarget`, `rename` and `formatting` return the
+server's edits for renaming a symbol, usually in several files, and for
+formatting the document or a selection; the app decides when to apply them.
 
 For editors, `DocumentSynchronizer` sends a text view's edits as coalesced
 incremental changes, `SemanticTokensClient` returns semantic tokens as UTF-16
@@ -65,7 +67,8 @@ published diagnostics, and `DocumentOutline` requests
 ranges. `LanguageFeatures` asks for completions, hover, definitions and
 references at a UTF-16 offset, once the server has the text that offset
 refers to, and `DocumentLocation` holds the places definitions and
-references point to. Initialize with `ClientCapabilities.swiftLSP` to
+references point to. It also asks for renames and formatting, whose
+`DocumentEdits` apply to an editor's text or a file's. Initialize with `ClientCapabilities.swiftLSP` to
 advertise all of it.
 
 ## Writing a language server
@@ -103,7 +106,7 @@ processes; a remote transport is planned for both.
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/ThorFuchs/Swift-LSP.git", from: "0.5.3")
+    .package(url: "https://github.com/ThorFuchs/Swift-LSP.git", from: "0.6.0")
 ],
 targets: [
     .target(name: "YourTarget", dependencies: [
@@ -114,7 +117,7 @@ targets: [
 ]
 ```
 
-Before 1.0.0, a minor version may change API. `from: "0.5.3"` accepts every
+Before 1.0.0, a minor version may change API. `from: "0.6.0"` accepts every
 version below 1.0.0.
 
 ## Requirements
