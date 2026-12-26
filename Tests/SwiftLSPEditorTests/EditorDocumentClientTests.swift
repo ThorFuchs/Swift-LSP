@@ -178,11 +178,13 @@ final class EditorServer {
         self.capabilities = capabilities
     }
 
-    static func start() async throws -> EditorServer {
+    /// Starts a server in a new workspace, which `prepare` can fill first.
+    static func start(preparing prepare: (URL) throws -> Void = { _ in }) async throws -> EditorServer {
         let executable = try #require(executable)
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("swift-lsp-editor-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try prepare(root)
         let transport = ProcessTransport(executable: executable)
         let connection = LanguageServerConnection(transport: transport)
         try await connection.start()

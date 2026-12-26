@@ -57,6 +57,12 @@ public final class EditorDocumentClient {
     public let providesDefinitions: Bool
     /// Whether the server finds references.
     public let providesReferences: Bool
+    /// Whether the server renames symbols.
+    public let providesRename: Bool
+    /// Whether the server formats documents.
+    public let providesFormatting: Bool
+    /// Whether the server formats a part of a document.
+    public let providesRangeFormatting: Bool
 
     private let language: Language
     private let synchronizer: DocumentSynchronizer
@@ -70,6 +76,7 @@ public final class EditorDocumentClient {
     private var tokenGeneration = 0
     private var outlineGeneration = 0
     private let connection: LanguageServerConnection
+    private let capabilities: ServerCapabilities
     /// Whether the document is open on the server.
     public private(set) var isOpen = false
 
@@ -111,6 +118,7 @@ public final class EditorDocumentClient {
         )
         self.synchronizer = synchronizer
         self.connection = connection
+        self.capabilities = capabilities
         providesOutline = DocumentOutline.isSupported(by: capabilities)
         providesFixes = switch capabilities.codeActionProvider {
         case .bool(let value)?: value
@@ -122,6 +130,9 @@ public final class EditorDocumentClient {
         providesHover = LanguageFeatures.providesHover(capabilities)
         providesDefinitions = LanguageFeatures.providesDefinitions(capabilities)
         providesReferences = LanguageFeatures.providesReferences(capabilities)
+        providesRename = LanguageFeatures.providesRename(capabilities)
+        providesFormatting = LanguageFeatures.providesFormatting(capabilities)
+        providesRangeFormatting = LanguageFeatures.providesRangeFormatting(capabilities)
         tokens = capabilities.semanticTokensProvider.map {
             SemanticTokensClient(connection: connection, synchronizer: synchronizer, options: $0)
         }
@@ -217,6 +228,77 @@ public final class EditorDocumentClient {
                   uri, at: offset, in: text, connection: connection, synchronizer: synchronizer
               ) else { return [] }
         return locations
+    }
+
+    // MARK: Changing text
+
+    /// What a rename at a UTF-16 offset of `text`, the editor's current
+    /// text, would rename; `nil` when there is nothing to rename.
+    ///
+    /// - Throws: The server's error, whose message says why it can't rename.
+    public func renameTarget(text: String, offset: Int) async throws -> RenameTarget? {
+        guard providesRename, await recordEdits() else { return nil }
+        return try await LanguageFeatures.renameTarget(
+            uri, at: offset, in: text, capabilities: capabilities, connection: connection, synchronizer: synchronizer
+        )
+    }
+
+    /// The edits that rename the symbol at a UTF-16 offset of `text`, the
+    /// editor's current text, by document. The caller applies them: to this
+    /// document with ``EditorTranslation/codeFix(_:title:in:)``, to files
+    /// with ``SwiftLSP/DocumentEdits/applied(to:)``, and then reports the
+    /// files with ``filesChanged(_:)``.
+    ///
+    /// The server reads documents it doesn't have open from their files, so
+    /// save them first. It finds other files through its index; call
+    /// ``waitForIndex()`` first, or a rename may miss files that aren't
+    /// indexed yet.
+    ///
+    /// - Returns: `nil` when there is nothing to rename or `text` isn't the
+    ///   text the server has.
+    /// - Throws: `WorkspaceEditError`, or the server's error, such as for an
+    ///   invalid name.
+    public func rename(text: String, offset: Int, to newName: String) async throws -> [DocumentEdits]? {
+        guard providesRename, await recordEdits() else { return nil }
+        return try await LanguageFeatures.rename(
+            uri, at: offset, in: text, to: newName, connection: connection, synchronizer: synchronizer
+        )
+    }
+
+    /// The edits that format `text`, the editor's current text, or a UTF-16
+    /// range of it; empty when it's formatted already.
+    ///
+    /// - Returns: `nil` when the server doesn't format, or `text` isn't the
+    ///   text the server has.
+    /// - Throws: The server's error, such as for a text with syntax errors.
+    public func formatting(text: String, range: NSRange? = nil, options: FormattingOptions) async throws -> DocumentEdits? {
+        guard range == nil ? providesFormatting : providesRangeFormatting, await recordEdits() else { return nil }
+        return try await LanguageFeatures.formatting(
+            uri, of: range, in: text, options: options, connection: connection, synchronizer: synchronizer
+        )
+    }
+
+    /// Tells the server that files it doesn't have open changed, such as
+    /// after applying a rename to them, so later answers know their new
+    /// text (`workspace/didChangeWatchedFiles`).
+    public func filesChanged(_ uris: [DocumentURI]) async throws {
+        guard isOpen, !uris.isEmpty else { return }
+        try await connection.send(DidChangeWatchedFilesNotification(
+            changes: uris.map { FileEvent(uri: $0, type: .changed) }
+        ))
+    }
+
+    /// Waits until SourceKit-LSP has indexed the workspace, including files
+    /// reported with ``filesChanged(_:)`` (`workspace/synchronize`). The
+    /// first time can take as long as building the project; cancelling the
+    /// task stops waiting. Returns at once for servers without the request.
+    public func waitForIndex() async throws {
+        guard isOpen else { return }
+        do {
+            _ = try await connection.send(SynchronizeRequest(index: true))
+        } catch let error as ResponseError where error.code == .methodNotFound {
+            // Another server: nothing to wait for.
+        }
     }
 
     /// Waits until the edits reported so far are recorded; `false` if the

@@ -157,7 +157,31 @@ for location in try await LanguageFeatures.definitions(
 }
 ```
 
-> Important: SwiftLSP is early. Remote transports and refactoring follow the
+## Renaming and formatting
+
+`LanguageFeatures` also asks for changes: `renameTarget` tells what a rename
+at an offset would rename, `rename` returns its edits and `formatting` those
+that format a document or a part of it. Nothing is changed until you apply the
+``DocumentEdits``, one per document:
+
+```swift
+if let changes = try await LanguageFeatures.rename(
+    uri, at: offset, in: edited, to: "answer", connection: connection, synchronizer: documents
+) {
+    for change in changes {
+        guard let file = change.uri.fileURL else { continue }
+        let text = change.isIn(uri) ? edited : try String(contentsOf: file, encoding: .utf8)
+        print(file.path, change.applied(to: text) ?? "overlapping edits")
+    }
+}
+```
+
+A rename that creates, renames or deletes files throws
+``WorkspaceEditError/fileOperations``. Servers read files that aren't open
+from disk, so save them first, and send `workspace/didChangeWatchedFiles`
+after changing them.
+
+> Important: SwiftLSP is early. Remote transports follow the
 > plan in the repository's first issue.
 
 ## Topics
@@ -199,6 +223,12 @@ for location in try await LanguageFeatures.definitions(
 
 - ``LanguageFeatures``
 - ``DocumentLocation``
+
+### Renaming and formatting
+
+- ``RenameTarget``
+- ``DocumentEdits``
+- ``WorkspaceEditError``
 
 ### Encoding
 

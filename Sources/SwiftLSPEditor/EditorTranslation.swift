@@ -112,6 +112,14 @@ public enum EditorTranslation {
         return fixes
     }
 
+    /// A document's edits as one editor change, for
+    /// `CodeTextView.applyFix(_:)`, which makes it one undoable step named
+    /// `title`. `nil` when there are no edits or they don't fit `text`.
+    public static func codeFix(_ document: DocumentEdits, title: String, in text: String) -> CodeFix? {
+        guard let edits = document.utf16Edits(in: text), !edits.isEmpty else { return nil }
+        return CodeFix(title: title, isPreferred: true, edits: edits.map { CodeFix.Edit(range: $0.range, text: $0.newText) })
+    }
+
     /// The text edits of a workspace edit, if all of them are to `uri`.
     private static func textEdits(_ edit: WorkspaceEdit, for uri: DocumentURI) -> [TextEdit]? {
         var edits: [TextEdit] = []

@@ -80,8 +80,9 @@ public struct DocumentLocation: Sendable, Hashable {
     }
 }
 
-/// Requests for what is at a position in an open document: completion,
-/// hover, definitions and references.
+/// Requests for what is at a position in an open document, such as
+/// completion, hover, definitions, references and renaming, and for
+/// formatting it.
 ///
 /// Each request flushes pending edits first and asks only when the server's
 /// text is the text the caller passes, the one its offset refers to; it
@@ -122,6 +123,28 @@ public enum LanguageFeatures {
     /// Whether a server answers `textDocument/references`.
     public static func providesReferences(_ capabilities: ServerCapabilities) -> Bool {
         isOn(capabilities.referencesProvider)
+    }
+
+    /// Whether a server answers `textDocument/rename`.
+    public static func providesRename(_ capabilities: ServerCapabilities) -> Bool {
+        isOn(capabilities.renameProvider)
+    }
+
+    /// Whether a server answers `textDocument/prepareRename`, which tells
+    /// what a rename at a position would change.
+    public static func preparesRename(_ capabilities: ServerCapabilities) -> Bool {
+        guard case .value(let options)? = capabilities.renameProvider else { return false }
+        return options.prepareProvider ?? false
+    }
+
+    /// Whether a server answers `textDocument/formatting`.
+    public static func providesFormatting(_ capabilities: ServerCapabilities) -> Bool {
+        isOn(capabilities.documentFormattingProvider)
+    }
+
+    /// Whether a server answers `textDocument/rangeFormatting`.
+    public static func providesRangeFormatting(_ capabilities: ServerCapabilities) -> Bool {
+        isOn(capabilities.documentRangeFormattingProvider)
     }
 
     private static func isOn<Options>(_ value: ValueOrBool<Options>?) -> Bool {
@@ -208,6 +231,91 @@ public enum LanguageFeatures {
             context: ReferencesContext(includeDeclaration: includeDeclaration)
         ))
         return response.map(DocumentLocation.init)
+    }
+
+    /// Asks what a rename at a UTF-16 offset of `text` would rename.
+    ///
+    /// Servers without `prepareProvider` can't tell; the target is then the
+    /// identifier at the offset, and the rename itself may still fail.
+    ///
+    /// - Returns: `nil` when there is nothing to rename.
+    /// - Throws: The server's error, such as a `ResponseError` for a symbol
+    ///   it can't rename.
+    public static func renameTarget(
+        _ uri: DocumentURI,
+        at offset: Int,
+        in text: String,
+        capabilities: ServerCapabilities,
+        connection: LanguageServerConnection,
+        synchronizer: DocumentSynchronizer
+    ) async throws -> RenameTarget? {
+        guard providesRename(capabilities) else { return nil }
+        guard preparesRename(capabilities) else { return RenameTarget(identifierAt: offset, in: text) }
+        guard let position = try await position(of: offset, in: text, uri: uri, synchronizer: synchronizer),
+              let response = try await connection.send(PrepareRenameRequest(
+                  textDocument: TextDocumentIdentifier(uri), position: position
+              )) else { return nil }
+        let range = TextLineIndex(text).range(of: response.range)
+        return RenameTarget(range: range, name: response.placeholder ?? (text as NSString).substring(with: range))
+    }
+
+    /// Requests the edits that rename the symbol at a UTF-16 offset of
+    /// `text`, usually in several documents. Nothing is changed yet.
+    ///
+    /// - Returns: The edits by document, or `nil` when the server has
+    ///   nothing to rename or its text isn't `text`.
+    /// - Throws: ``WorkspaceEditError`` when the rename needs more than text
+    ///   edits, or the server's error, such as a `ResponseError` for an
+    ///   invalid name.
+    public static func rename(
+        _ uri: DocumentURI,
+        at offset: Int,
+        in text: String,
+        to newName: String,
+        connection: LanguageServerConnection,
+        synchronizer: DocumentSynchronizer
+    ) async throws -> [DocumentEdits]? {
+        guard let snapshot = try await synchronizer.flush(uri), snapshot.text == text else { return nil }
+        guard let edit = try await connection.send(RenameRequest(
+            textDocument: TextDocumentIdentifier(uri),
+            position: TextLineIndex(text).position(of: offset),
+            newName: newName
+        )) else { return nil }
+        let documents = try DocumentEdits.documents(of: edit)
+        for document in documents where document.isIn(uri) {
+            if let version = document.version, version != snapshot.version { return nil }
+        }
+        return documents
+    }
+
+    /// Requests the edits that format `text`, or only a UTF-16 range of it.
+    ///
+    /// - Returns: The edits, empty when the text is formatted already, or
+    ///   `nil` when the server's text isn't `text`.
+    /// - Throws: The server's error, such as a `ResponseError` for a text
+    ///   with syntax errors.
+    public static func formatting(
+        _ uri: DocumentURI,
+        of range: NSRange? = nil,
+        in text: String,
+        options: FormattingOptions,
+        connection: LanguageServerConnection,
+        synchronizer: DocumentSynchronizer
+    ) async throws -> DocumentEdits? {
+        guard let snapshot = try await synchronizer.flush(uri), snapshot.text == text else { return nil }
+        let document = TextDocumentIdentifier(uri)
+        let edits: [TextEdit]?
+        if let range {
+            let lines = TextLineIndex(text)
+            edits = try await connection.send(DocumentRangeFormattingRequest(
+                textDocument: document,
+                range: lines.position(of: range.location)..<lines.position(of: NSMaxRange(range)),
+                options: options
+            ))
+        } else {
+            edits = try await connection.send(DocumentFormattingRequest(textDocument: document, options: options))
+        }
+        return DocumentEdits(uri: uri, version: snapshot.version, edits: edits ?? [])
     }
 
     /// Flushes pending edits and returns the position of `offset`, or `nil`

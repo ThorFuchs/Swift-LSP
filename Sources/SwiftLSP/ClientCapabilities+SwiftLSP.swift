@@ -6,9 +6,11 @@ extension ClientCapabilities {
     /// format) with every standard type and modifier, published
     /// diagnostics, hierarchical document symbols for outlines, completion
     /// with snippets and context, Markdown hover, definitions as location
-    /// links, and quick-fix code actions with edits.
+    /// links, quick-fix code actions with edits, renaming with versioned
+    /// document edits, and formatting.
     public static var swiftLSP: ClientCapabilities {
         ClientCapabilities(
+            workspace: WorkspaceClientCapabilities(workspaceEdit: .init(documentChanges: true)),
             textDocument: TextDocumentClientCapabilities(
                 synchronization: .init(didSave: false),
                 completion: .init(
@@ -27,6 +29,9 @@ extension ClientCapabilities {
                 references: .init(),
                 documentSymbol: .init(hierarchicalDocumentSymbolSupport: true),
                 codeAction: .init(codeActionLiteralSupport: .init(codeActionKind: .init(valueSet: [.quickFix]))),
+                formatting: .init(),
+                rangeFormatting: .init(),
+                rename: .init(),
                 publishDiagnostics: .init(),
                 semanticTokens: .init(
                     requests: .init(range: .bool(true), full: .value(.init(delta: true))),
