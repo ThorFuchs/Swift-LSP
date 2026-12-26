@@ -115,6 +115,24 @@ public final class EditorLanguageModel {
         await client.references(text: text, offset: offset)
     }
 
+    /// What a rename at a UTF-16 offset of the editor's text would rename;
+    /// see ``EditorDocumentClient/renameTarget(text:offset:)``.
+    public func renameTarget(text: String, offset: Int) async throws -> RenameTarget? {
+        try await client.renameTarget(text: text, offset: offset)
+    }
+
+    /// The edits that rename the symbol at a UTF-16 offset of the editor's
+    /// text; see ``EditorDocumentClient/rename(text:offset:to:)``.
+    public func rename(text: String, offset: Int, to newName: String) async throws -> [DocumentEdits]? {
+        try await client.rename(text: text, offset: offset, to: newName)
+    }
+
+    /// The edits that format the editor's text or a UTF-16 range of it; see
+    /// ``EditorDocumentClient/formatting(text:range:options:)``.
+    public func formatting(text: String, range: NSRange? = nil, options: FormattingOptions) async throws -> DocumentEdits? {
+        try await client.formatting(text: text, range: range, options: options)
+    }
+
     /// Closes the document on the server.
     public func stop() async throws {
         try await client.close()

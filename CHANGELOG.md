@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.6.0
+
+See the [0.6.0 release notes](Documentation/RELEASE-NOTES-0.6.0.md).
+
+- **Rename.** `LanguageFeatures.renameTarget` asks `textDocument/prepareRename`
+  what a rename at an offset would rename, or takes the identifier there for
+  servers that can't tell, and `LanguageFeatures.rename` returns the edits of
+  `textDocument/rename` by document. `EditorDocumentClient` and
+  `EditorLanguageModel` have `renameTarget(text:offset:)` and
+  `rename(text:offset:to:)`; `providesRename` tells whether the server
+  renames.
+- **Formatting.** `LanguageFeatures.formatting` and
+  `formatting(text:range:options:)` return the edits of
+  `textDocument/formatting` or `rangeFormatting`, with `providesFormatting`
+  and `providesRangeFormatting`.
+- **`DocumentEdits`** holds a server's edits to one document, converts them to
+  UTF-16 ranges and applies them to a text. `EditorTranslation.codeFix(_:title:in:)`
+  makes them one undoable change for `CodeTextView.applyFix(_:)`. Workspace
+  edits with file operations throw `WorkspaceEditError.fileOperations`.
+- `EditorDocumentClient.filesChanged(_:)` tells the server about files changed
+  on disk, and `waitForIndex()` waits until SourceKit-LSP has indexed them.
+  Without them a rename can miss other files.
+- `ClientCapabilities.swiftLSP` announces rename, formatting and versioned
+  document changes.
+
 ## 0.5.3
 
 See the [0.5.3 release notes](Documentation/RELEASE-NOTES-0.5.3.md).
