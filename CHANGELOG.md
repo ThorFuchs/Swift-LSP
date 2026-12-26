@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.5.3
+
+See the [0.5.3 release notes](Documentation/RELEASE-NOTES-0.5.3.md).
 
 ### Fixed
 
