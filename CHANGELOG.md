@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.1
+
+See the [0.6.1 release notes](Documentation/RELEASE-NOTES-0.6.1.md).
+
+### Fixed
+
+- `LanguageFeatures.rename` returns each file once when the workspace's path goes through a symbolic
+  link, such as `/tmp` and `/var` on macOS. SourceKit-LSP names the open file there both as it was
+  opened and by its real path, so its edits came twice.
+
 ## 0.6.0
 
 See the [0.6.0 release notes](Documentation/RELEASE-NOTES-0.6.0.md).
