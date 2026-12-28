@@ -165,13 +165,16 @@ final class EditorServer {
     }()
 
     let root: URL
+    /// What to remove afterwards: ``root``, or the folder around the link.
+    private let folder: URL
     let transport: ProcessTransport
     let connection: LanguageServerConnection
     let diagnostics: DiagnosticsStore
     let capabilities: ServerCapabilities
 
-    private init(root: URL, transport: ProcessTransport, connection: LanguageServerConnection, diagnostics: DiagnosticsStore, capabilities: ServerCapabilities) {
+    private init(root: URL, folder: URL, transport: ProcessTransport, connection: LanguageServerConnection, diagnostics: DiagnosticsStore, capabilities: ServerCapabilities) {
         self.root = root
+        self.folder = folder
         self.transport = transport
         self.connection = connection
         self.diagnostics = diagnostics
@@ -179,11 +182,21 @@ final class EditorServer {
     }
 
     /// Starts a server in a new workspace, which `prepare` can fill first.
-    static func start(preparing prepare: (URL) throws -> Void = { _ in }) async throws -> EditorServer {
+    /// With `throughLink`, ``root`` is a symbolic link to the workspace, as
+    /// macOS's temporary folder always goes through one.
+    static func start(throughLink: Bool = false, preparing prepare: (URL) throws -> Void = { _ in }) async throws -> EditorServer {
         let executable = try #require(executable)
-        let root = FileManager.default.temporaryDirectory
+        let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("swift-lsp-editor-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var root = folder
+        if throughLink {
+            let link = folder.appendingPathComponent("link", isDirectory: true)
+            let workspace = folder.appendingPathComponent("workspace", isDirectory: true)
+            try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: workspace)
+            root = link
+        }
         try prepare(root)
         let transport = ProcessTransport(executable: executable)
         let connection = LanguageServerConnection(transport: transport)
@@ -197,7 +210,7 @@ final class EditorServer {
             capabilities: .swiftLSP,
             workspaceFolders: [WorkspaceFolder(uri: DocumentURI(root))]
         ))
-        return EditorServer(root: root, transport: transport, connection: connection, diagnostics: diagnostics, capabilities: result.capabilities)
+        return EditorServer(root: root, folder: folder, transport: transport, connection: connection, diagnostics: diagnostics, capabilities: result.capabilities)
     }
 
     func write(_ name: String, _ text: String) throws -> URL {
@@ -212,6 +225,6 @@ final class EditorServer {
     }
 
     nonisolated func cleanUp() {
-        try? FileManager.default.removeItem(at: root)
+        try? FileManager.default.removeItem(at: folder)
     }
 }

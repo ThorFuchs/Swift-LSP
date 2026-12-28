@@ -165,9 +165,11 @@ struct SourceKitChangesTests {
 
     /// A rename in a package changes other files too, which the server knows
     /// from its index; after `filesChanged(_:)` it
-    /// knows their new text for the next rename.
-    @Test func renamesAcrossFilesTwice() async throws {
-        let server = try await EditorServer.start { root in
+    /// knows their new text for the next rename. Through a symbolic link the
+    /// server names the open file by two paths, but it changes only once.
+    @Test(arguments: [false, true])
+    func renamesAcrossFilesTwice(throughLink: Bool) async throws {
+        let server = try await EditorServer.start(throughLink: throughLink) { root in
             let sources = root.appendingPathComponent("Sources/Demo")
             try FileManager.default.createDirectory(at: sources, withIntermediateDirectories: true)
             let manifest = "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"Demo\", targets: [.target(name: \"Demo\")])\n"
