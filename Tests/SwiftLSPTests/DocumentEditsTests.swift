@@ -1,6 +1,6 @@
 import Foundation
 import LanguageServerProtocol
-import SwiftLSP
+@testable import SwiftLSP
 import Testing
 
 @Suite("Document edits")
@@ -55,6 +55,34 @@ struct DocumentEditsTests {
             ]
         ))
         #expect(documents == [DocumentEdits(uri: uri, version: 3, edits: edits)])
+    }
+
+    @Test func aFileNamedByTwoPathsIsOneDocument() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("DocumentEdits-\(UUID().uuidString)")
+        let real = folder.appendingPathComponent("real"), link = folder.appendingPathComponent("link")
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+        func document(_ folder: URL, _ name: String, _ edits: [TextEdit]) throws -> DocumentEdits {
+            let file = folder.appendingPathComponent(name)
+            try Data().write(to: file)
+            return DocumentEdits(uri: DocumentURI(file), edits: edits)
+        }
+        let first = edit(0, 0, 1, "x"), second = edit(1, 0, 1, "x")
+        let stale = try document(real, "A.swift", [second])
+        let opened = try document(link, "A.swift", [first])
+        let other = try document(link, "B.swift", [first])
+        let same = try document(real, "B.swift", [first, second])
+
+        // The opened document's own entry wins, in either order.
+        #expect(DocumentEdits.uniqued([stale, opened], opened: opened.uri) == [opened])
+        #expect(DocumentEdits.uniqued([opened, stale], opened: opened.uri) == [opened])
+        // Other files keep each edit once.
+        #expect(DocumentEdits.uniqued([opened, other, same], opened: opened.uri)
+            == [opened, DocumentEdits(uri: other.uri, edits: [first, second])])
+        // An untitled document isn't a file.
+        let untitled = DocumentEdits(uri: try DocumentURI(string: "untitled:A"), edits: [first])
+        #expect(DocumentEdits.uniqued([untitled, opened], opened: opened.uri) == [untitled, opened])
     }
 
     @Test func fileOperationsAreRefused() {

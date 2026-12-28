@@ -119,6 +119,38 @@ public struct DocumentEdits: Sendable, Hashable {
         }
         return documents.values.filter { !$0.edits.isEmpty }.sorted { $0.uri.stringValue < $1.uri.stringValue }
     }
+
+    /// `documents` with one entry per file.
+    ///
+    /// sourcekit-lsp names a file twice when its path goes through a
+    /// symbolic link: as the client opened it, and by its real path, which
+    /// its index knows. Both entries hold the same edits. The entry for
+    /// `opened` wins, as the server made it from the document's current
+    /// text; for other files the first entry stays and takes over only
+    /// edits it doesn't have.
+    static func uniqued(_ documents: [DocumentEdits], opened: DocumentURI) -> [DocumentEdits] {
+        var result: [DocumentEdits] = []
+        var indices: [String: Int] = [:]
+        for document in documents {
+            guard let file = document.uri.fileURL else {
+                result.append(document)
+                continue
+            }
+            let path = DocumentLocation.realPath(file)
+            guard let index = indices[path] else {
+                indices[path] = result.count
+                result.append(document)
+                continue
+            }
+            if document.uri == opened {
+                result[index] = document
+            } else if result[index].uri != opened {
+                let known = Set(result[index].edits)
+                result[index].edits += document.edits.filter { !known.contains($0) }
+            }
+        }
+        return result
+    }
 }
 
 /// What a rename at a place would rename.

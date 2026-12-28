@@ -262,8 +262,9 @@ public enum LanguageFeatures {
     /// Requests the edits that rename the symbol at a UTF-16 offset of
     /// `text`, usually in several documents. Nothing is changed yet.
     ///
-    /// - Returns: The edits by document, or `nil` when the server has
-    ///   nothing to rename or its text isn't `text`.
+    /// - Returns: The edits by document, each file once even if the server
+    ///   names it by two paths, or `nil` when the server has nothing to
+    ///   rename or its text isn't `text`.
     /// - Throws: ``WorkspaceEditError`` when the rename needs more than text
     ///   edits, or the server's error, such as a `ResponseError` for an
     ///   invalid name.
@@ -281,7 +282,7 @@ public enum LanguageFeatures {
             position: TextLineIndex(text).position(of: offset),
             newName: newName
         )) else { return nil }
-        let documents = try DocumentEdits.documents(of: edit)
+        let documents = DocumentEdits.uniqued(try DocumentEdits.documents(of: edit), opened: uri)
         for document in documents where document.isIn(uri) {
             if let version = document.version, version != snapshot.version { return nil }
         }
